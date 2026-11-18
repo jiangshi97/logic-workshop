@@ -1,10 +1,13 @@
 // 机器注册表：把此前关卡中构建出来的计算机登记为编程关可选的目标机器。
-// 每台机器自带指令子集（汇编器据此拒绝越权指令）、初始电路（ROM 清空）与规范依赖闭包
-// （存档不保存规范组件，载入时由代码重建——这是存档 v7 兼容设计的核心一环）。
-// 扩展 ISA 的两条路：核心目录在此追加描述符（如 computer-60），或由关卡包在其 index.ts
+// 每台机器自带指令集（isa，缺省 v1）、指令子集（汇编器据此拒绝越权指令）、初始电路（ROM 清空）
+// 与规范依赖闭包（存档不保存规范组件，载入时由代码重建——这是存档 v7 兼容设计的核心一环）。
+// 扩展机器的两条路：核心目录在此追加描述符（如 computer-60），或由关卡包在其 index.ts
 // 里注册（pack.machines，sourceLevel 写包内编号，装载时翻译成全局 id）——旧机器保持不动。
+// 新指令集：实现 isa.ts 的 Isa 接口（字段布局相同时用 createFieldIsa 组装）后挂到描述符上即可。
 import { architectureLibrary, architectureReferenceCircuit, dependencyClosure } from './architectureCircuits';
 import { assemble } from './assembler';
+import { computerIsa } from './isa';
+import type { Isa } from './isa';
 import { programmingReferenceSource } from './programmingSpec';
 import { levels } from './levels';
 import { levelPacks, type LevelPack } from './levelPack';
@@ -23,6 +26,8 @@ export interface MachineDescriptor {
   name: string;
   /** 构建出这台计算机的关卡号。 */
   sourceLevel: number;
+  /** 该机的指令集架构；缺省为 v1（isa.ts 的 computerIsa）。 */
+  readonly isa?: Isa;
   /** 该机支持的指令助记符表。 */
   instructions: readonly string[];
   /** 该机在编程关 levelId 下的初始电路：整机图 + 清空待写的 ROM。 */
@@ -40,8 +45,8 @@ const closureOf = (sourceLevel: number): ComponentLibrary =>
 
 /** 第 44 关整机：十条指令（当前唯一注册的机器）。 */
 export const computer44: MachineDescriptor = {
-  key: 'computer-44', name: '第 44 关计算机', sourceLevel: 44,
-  instructions: ['NOP', 'MOVI', 'ADD', 'SUB', 'LOAD', 'STORE', 'JMP', 'JZ', 'OUT', 'HLT'],
+  key: 'computer-44', name: '第 44 关计算机', sourceLevel: 44, isa: computerIsa,
+  instructions: computerIsa.instructions.map(instruction => instruction.mnemonic),
   circuit: levelId => { if (!isProgrammingLevel(levelId)) throw new Error('编程关卡不存在。'); return machineCircuit(44, levelId); },
   library: () => closureOf(44),
 };
@@ -87,8 +92,8 @@ function stable(value: unknown): unknown {
   return value;
 }
 function graph(target: CircuitGraph, root = false) {
-  // 规范化图：忽略位置、节点/导线按 id 排序；root=true 时再忽略 program 节点的 ROM 字与汇编源。
-  return { nodes: target.nodes.map(({ position: _position, ...n }) => {
+  // 规范化图：忽略位置与作者备注（纯展示元数据）、节点/导线按 id 排序；root=true 时再忽略 program 节点的 ROM 字与汇编源。
+  return { nodes: target.nodes.map(({ position: _position, note: _note, ...n }) => {
     if (root && n.id === 'program') { const { words: _words, programSource: _source, ...fixed } = n; return fixed; }
     return n;
   }).sort((a, b) => a.id.localeCompare(b.id)), wires: [...target.wires].sort((a, b) => a.id.localeCompare(b.id)) };

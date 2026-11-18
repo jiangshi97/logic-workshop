@@ -32,6 +32,10 @@
 
 追加关卡建议 `chapter` 填 7（编程应用，列表末尾）或在包里声明新章节（编号接在基础 7 章之后）；
 侧栏按章节分组展示，编号很大的关卡放在早期章节组里会显得突兀。
+编辑器调色板也按章节渐进解锁：第 6 章及以后（含包追加章节）自动开放架构期工具——
+教学组件页签、8/16 位总线位宽、逻辑门按所选总线位宽放置；编程关（`mode: "program"`）不受影响，机器画布只读。
+另有两种**基础元件**不受 `allowed` 解锁限制、任何非编程关都能放置：`BUFFER`（空节点，输出 = 输入，
+用于中转/整理导线）与 `CONSTN`（多位常量，属性面板可改 1–16 位宽与数值）——不需要（也不应该）写进 `allowed`。
 
 ## 字段参考
 
@@ -43,7 +47,7 @@
 | `formula` | string | ✓ | 数学公式（如 `Sum = A ⊕ B`） |
 | `chapter` | 正整数 | ✓ | 章节号；上限 = 基础 7 章 + 各包追加的章节数（编译期校验） |
 | `inputs` / `outputs` | `[端口名, 位宽][]` | ✓ | 接口端口；端口名是合法标识符，不可用保留字 `div`/`mod`，位宽 1–32 |
-| `allowed` | 门型数组 | — | 本关可用门型。省略时：1–20 号按解锁表推导，其余取全部门型 |
+| `allowed` | 门型数组 | — | 本关可用门型。省略时：1–20 号按解锁表推导，其余取全部门型；基础元件 `BUFFER`/`CONSTN` 恒可用、无需列出 |
 | `hints` | string[3] | ✓ | 恰好三条递进提示 |
 | `rewardName` | string | — | 通关后可把整关电路打包成组件的默认命名 |
 | `defaultProgram` | number[] | — | ROM 初始指令字（最多 256 个 16 位字） |
@@ -263,7 +267,7 @@ export const pack: LevelPack = {
    `onEnter` 首次进入 / `onFirstHint` 首次展开提示 / `onAllHints` 提示全部展开 / `onFirstFail` 首次判题失败 /
    `onFirstClear` 首次通关 / `onFirstPackage` 首次把本关电路保存为组件 / `onFirstProgramApply` 编程关首次应用汇编；
    **周期性**（每次都触发，不持久化）`onEveryEnter` 每次进入 / `onEveryTest` 每次判题结束（携带 `test` 报告）。
-   钩子是普通函数，经上下文 API 产生可见效果（toast / 弹窗 / 本关私有 store / 进度与目录查询）：
+   钩子是普通函数，经上下文 API 产生可见效果（toast / 弹窗 / 本关私有 store / 进度与目录查询 / 电路导入）：
 
    ```ts
    import type { HookContext } from 'logic-level-api';
@@ -272,6 +276,25 @@ export const pack: LevelPack = {
      showMessage('新指令解锁', `「${level.title}」通关！接下来可以试试 AND 指令。`);
    };
    ```
+
+   `importCircuit(sourceLevelId)` 把玩家在**已通关**关卡里的完成电路复制进本关草稿（整图替换非固定部分，
+   可撤销）：两关端口一致时导线自动接回固定端口；端口改名/改位宽/移除的旧端口降级为**空节点**（标签保留
+   原端口名）待玩家重新接线；本关未解锁的门型、缺失或含未解锁内部的组件会被丢弃并计入返回的
+   `droppedNodes`。适合"在本关继续改造上一关的作品"这类承接式关卡：
+
+   ```ts
+   import type { HookContext } from 'logic-level-api';
+   const 承接上一关 = ({ level, progress, importCircuit, notify, store }: HookContext) => {
+     const source = level.id - 1;                        // 全局 id；基础目录连续，包内关卡写平移后的编号
+     if (store.get('seeded') || !progress.isCleared(source)) return;  // 未通关/已搬过都不动草稿
+     const report = importCircuit(source);
+     store.set('seeded', true);                          // 防止再次进入时覆盖玩家的新改动
+     notify(`已搬入 ${report.nodes} 个元件、${report.wires} 条连线；端口变动处保留 ${report.adaptedPorts} 个空节点待接线。`);
+   };
+   ```
+
+   进入类事件（`onEnter`/`onEveryEnter`）在旧存档校验完成后才触发，钩子读到的通关证明与本关 store
+   一定是恢复后的数据。
 
    完整 API（含进度查询、判题报告、种子随机工具）见 [logic-level-api](../packages/level-api/README.md)。
 

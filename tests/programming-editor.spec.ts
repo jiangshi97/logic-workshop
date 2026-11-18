@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import type { Workspace } from '../src/storage';
-import { levels } from '../src/levels';
+import { levels, getLevel } from '../src/levels';
 import { architectureLibrary } from '../src/architectureCircuits';
 import { programmingCases, programmingReferenceSource } from '../src/programmingSpec';
 import { referenceCircuit } from './fixtures';
@@ -223,4 +223,17 @@ test('the migrated v5 save imports at full progress into the assembly workbench'
   await expect(page.getByRole('textbox', { name: '汇编源代码' })).toBeVisible();
   await expect(page.getByRole('combobox', { name: '选择计算机' })).toBeDisabled();
   await page.screenshot({ path: 'work/migrated-v5-workbench.png' });
+  // 第 7 章编程关处于架构期之后，但机器画布只读：不应出现调色板页签与位宽选择器。
+  await expect(page.getByRole('tab', { name: '教学组件' })).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: '总线位宽' })).toHaveCount(0);
+  // 关卡包扩展章节（全局 921，展示为第 57 关）：架构期调色板——默认 8 位、可选 8/16 位、教学组件页签可见。
+  await page.getByRole('button', { name: `第 57 关 ${getLevel(921).title}`, exact: true }).click();
+  await page.getByRole('button', { name: '知道了' }).click();
+  const width = page.getByRole('combobox', { name: '总线位宽' });
+  await expect(width).toHaveValue('8');
+  const options = await width.locator('option').allTextContents();
+  expect(options).toContain('8 bit');
+  expect(options).toContain('16 bit');
+  await expect(page.getByRole('tab', { name: '教学组件' })).toBeVisible();
+  await page.screenshot({ path: 'work/level-921-palette.png' });
 });

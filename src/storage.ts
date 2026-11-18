@@ -35,7 +35,7 @@ export function createWorkspace(): Workspace {
     inputs: Object.fromEntries(levels.map(level => [level.id, Object.fromEntries(level.inputs.map(name => [name, level.mode === 'program' && name === 'E' ? 1 : 0]))])) };
 }
 
-const nodeTypes: NodeType[] = ['INPUT', 'OUTPUT', 'NAND', 'NOT', 'AND', 'OR', 'XOR', 'XNOR', 'CONST', 'SPLIT', 'JOIN', 'DFF', 'ROM', 'RAM', 'COMPONENT'];
+const nodeTypes: NodeType[] = ['INPUT', 'OUTPUT', 'NAND', 'NOT', 'AND', 'OR', 'XOR', 'XNOR', 'CONST', 'SPLIT', 'JOIN', 'DFF', 'ROM', 'RAM', 'BUFFER', 'CONSTN', 'COMPONENT'];
 // validId 同时排除 __proto__/constructor/prototype，防止存档 JSON 触发原型链污染。
 const validId = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{1,200}$/.test(value)
   && !['__proto__', 'constructor', 'prototype'].includes(value);
@@ -89,7 +89,11 @@ function parseGraph(raw: unknown): CircuitGraph {
     if (node.value !== undefined && (typeof node.value !== 'number' || !Number.isInteger(node.value) || node.value < 0 || node.value >= 2 ** bits)) {
       throw new Error('常量数值无效。');
     }
+    if (node.note !== undefined && (typeof node.note !== 'string' || node.note.length > 200)) {
+      throw new Error('节点注释必须为至多 200 字符的文本。');
+    }
     return { id: node.id, type: node.type as NodeType, label: node.label, position: { x: position.x, y: position.y },
+      ...(node.note === undefined ? {} : { note: node.note }),
       ...(node.bits === undefined ? {} : { bits }), ...(node.value === undefined ? {} : { value: node.value as number }),
       ...(node.type === 'ROM' && node.words !== undefined ? { words: [...node.words as number[]] } : {}),
       ...(node.type === 'ROM' && node.programSource !== undefined ? { programSource: node.programSource as string } : {}),
@@ -284,8 +288,9 @@ export function loadWorkspace(): { workspace: Workspace; savedText?: string; err
 export function serializeWorkspace(workspace: Workspace, space?: number) {
   workspace = pruneDeletedComponents(workspace);
   const graph = (value: CircuitGraph): CircuitGraph => ({
-    nodes: value.nodes.map(({ id, type, label, position, bits, value: constant, componentKey, words, programSource }) => ({
+    nodes: value.nodes.map(({ id, type, label, position, bits, value: constant, componentKey, words, programSource, note }) => ({
       id, type, label, position: { x: position.x, y: position.y },
+      ...(note === undefined ? {} : { note }),
       ...(bits === undefined ? {} : { bits }), ...(constant === undefined ? {} : { value: constant }),
       ...(type === 'COMPONENT' ? { componentKey } : {}),
       ...(type === 'ROM' && words !== undefined ? { words: [...words] } : {}),

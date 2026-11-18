@@ -70,7 +70,7 @@ function flowGraph(definition: ComponentDefinition, library: ComponentLibrary,
     const ports = getPorts(node, library);
     return { id: node.id, type: 'circuit', position: positions.get(node.id) ?? node.position,
       measured: nodeDimensions(node.type, ports), data: { kind: node.type, label: node.label, bits: node.bits ?? 1,
-        ports, value: 'X', inputValues: {}, portValues: {}, pending: null, failed: false, readOnly: true,
+        ports, value: 'X', inputValues: {}, portValues: {}, pending: null, failed: false, readOnly: true, note: node.note,
         onToggle: () => {}, onValue: () => {}, onPort: () => {} } };
   });
   const edges: PreviewEdge[] = definition.graph.wires.map(wire => ({ ...wire, type: 'preview-wire', data: { value: 'X', failed: false,

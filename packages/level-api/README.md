@@ -1,7 +1,7 @@
 # logic-level-api —— 关卡包 TypeScript API
 
 「逻辑工坊」关卡包（`content/packs/<包名>/`）里全部 TypeScript 面对的公共 API：
-**事件钩子目录、钩子运行上下文（notify / 弹窗 / 进度查询 / 关卡目录 / 本关私有 store / 判题报告）、
+**事件钩子目录、钩子运行上下文（notify / 弹窗 / 进度查询 / 关卡目录 / 本关私有 store / 电路导入 / 判题报告）、
 LevelPack 描述符类型与纯工具**。宿主应用与关卡包都从同一个名字导入：
 
 ```ts
@@ -52,6 +52,7 @@ export type LevelHook = (context: HookContext) => void;
 | `catalog` | 关卡目录只读视图（见下） |
 | `store` | 本关私有持久化键值（见下） |
 | `draft` | `{ nodes, wires }`：触发时刻本关草稿电路的规模统计 |
+| `importCircuit(sourceLevelId)` | 把已通关关卡的完成电路复制进本关草稿（见下） |
 | `test?` | 判题报告，仅判题类事件提供（见上表） |
 
 ### progress（只读，缺省作用于本关）
@@ -93,6 +94,22 @@ ctx.test?.passed                    // boolean
 ctx.test?.failure?.inputs           // 触发不一致的输入值，如 { A: 3, B: 5 }
 ctx.test?.failure?.mismatches      // 被定位的输出端口名，如 ['Diff']
 ```
+
+### importCircuit —— 跨关卡电路导入
+
+```ts
+const report = ctx.importCircuit(sourceLevelId);
+// { nodes, wires, adaptedPorts, droppedNodes }
+```
+
+- **用途**：承接式关卡——"在本关继续改造上一关的作品"。把玩家在 `sourceLevelId` 的通关证明电路
+  复制进本关草稿，整图替换非固定部分（关卡固定端口原样保留），进撤销历史、可回退。
+- **端口适配**：两关端口表一致时导线自动接回固定端口；改名/改位宽/移除的旧 INPUT/OUTPUT 降级为
+  **空节点**（BUFFER 直通，标签保留原端口名），由玩家重新接线（`adaptedPorts` 计数）。
+- **可用性**：本关未解锁的门型、库中缺失/已删除/内部含未解锁门的组件会被丢弃（`droppedNodes` 计数）。
+- **时机**：进入类事件（`onEnter`/`onEveryEnter`）在旧存档校验完成后触发，读到的通关证明一定是恢复后的；
+  重复调用会覆盖草稿，请配合 `store` 做一次性标记。
+- **抛错**（被外层捕获后以 toast 报告）：来源未通关、来源是本关、本关是编程关、导入结果超规模。
 
 ## 3. 综合示例：有状态的教练钩子
 

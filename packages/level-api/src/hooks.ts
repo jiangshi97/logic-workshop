@@ -1,6 +1,6 @@
 // 钩子运行上下文：关卡包 TypeScript 在事件期拿到的全部 API。
-// 约束：只能通过这里的通道产生可见效果（消息/弹窗/本关私有 store），
-// 不直接触碰电路、判题管线或存档其他字段——这些由宿主应用注入实现。
+// 约束：只能通过这里的通道产生可见效果（消息/弹窗/本关私有 store/电路导入），
+// 不直接触碰判题管线或存档其他字段——这些由宿主应用注入实现。
 import type { Level } from '../../../src/levels';
 import type { LevelHookKey } from './events';
 
@@ -9,6 +9,18 @@ export interface TestReport {
   passed: boolean;
   /** 未通过时的失败现场：触发不一致的输入值与被定位的输出端口。 */
   failure?: { inputs: Record<string, number>; mismatches: string[] };
+}
+
+/** importCircuit 的结果报告：导入后的草稿规模与适配情况。 */
+export interface CircuitImportReport {
+  /** 导入后草稿中的元件数（不含关卡固定端口；含降级而来的空节点）。 */
+  nodes: number;
+  /** 导入后的导线数。 */
+  wires: number;
+  /** 因两关端口表不同（改名/改位宽/移除）而降级为空节点的旧端口数。 */
+  adaptedPorts: number;
+  /** 因本关不可用（门型未解锁、组件缺失或已删除）而丢弃的元件数。 */
+  droppedNodes: number;
 }
 
 /** 进度查询（只读）。不带参数时默认作用于触发钩子的那一关。 */
@@ -60,6 +72,14 @@ export interface HookContext {
   catalog: CatalogApi;
   store: LevelStore;
   draft: DraftStats;
+  /**
+   * 把之前已通关关卡（存档中的通关证明）的电路复制进本关草稿，整图替换非固定部分。
+   * 适合"在本关继续改造上一关的作品"：两关端口表一致时导线自动接回固定端口；
+   * 端口改名/改位宽/移除的旧端口降级为空节点（BUFFER 直通，标签保留原端口名），
+   * 玩家重新接线即可；本关不可用的门与组件会被丢弃并计入 droppedNodes。
+   * 来源未通关、来源是本关或编程关时抛错（经 toast 报告）。导入可撤销，重复调用会覆盖草稿。
+   */
+  importCircuit(sourceLevelId: number): CircuitImportReport;
   /** 判题类事件（onEveryTest / onFirstFail / onFirstClear）携带的结果。 */
   test?: TestReport;
 }

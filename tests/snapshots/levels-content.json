@@ -17313,7 +17313,7 @@
   "921": {
    "kind": "combinational",
    "samples": 13683,
-   "digest": "478a1501b51ea358"
+   "digest": "4409ca70820c4c06"
   }
  },
  "meta": [
@@ -17731,7 +17731,7 @@
    "id": 921,
    "title": "新八位 ALU",
    "chapter": 8,
-   "allowedCount": 10,
+   "allowedCount": 12,
    "rewardName": "ALU8"
   }
  ]

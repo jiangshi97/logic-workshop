@@ -24,10 +24,11 @@ import '@xyflow/react/dist/style.css';
 const nodeTypes = { circuit: CircuitNodeView };
 const edgeTypes = { wire: WireEdge };
 const clone = <T,>(value: T): T => structuredClone(value);
-const WORKSHOP_GATES: GateType[] = ['NAND', 'NOT', 'AND', 'OR', 'XOR', 'XNOR', 'SPLIT', 'JOIN', 'CONST', 'DFF', 'ROM', 'RAM'];
+const WORKSHOP_GATES: GateType[] = ['NAND', 'NOT', 'AND', 'OR', 'XOR', 'XNOR', 'SPLIT', 'JOIN', 'CONST', 'DFF', 'ROM', 'RAM', 'BUFFER', 'CONSTN'];
 const GATE_LABELS: Partial<Record<GateType | 'INPUT' | 'OUTPUT', string>> = {
   NAND: '与非门', NOT: '非门', AND: '与门', OR: '或门', XOR: '异或门', XNOR: '同或门',
   SPLIT: '拆分总线', JOIN: '合并总线', CONST: '常量', DFF: 'D 触发器', ROM: '程序存储器', RAM: '字节存储器',
+  BUFFER: '空节点', CONSTN: '多位常量',
   INPUT: '输入接口', OUTPUT: '输出接口',
 };
 
@@ -235,7 +236,7 @@ function WorkshopCanvas(props: WorkshopViewProps) {
       portValues: Object.fromEntries(getPorts(node, mergedLibrary).outputs.map(p => [p.id, node.type === 'INPUT' ? inputValues[node.id] : simulation.portValues[`${node.id}:${p.id}`] ?? 'X'])),
       inputValues: Object.fromEntries(circuit.wires.filter(w => w.target === node.id).map(w => [w.targetHandle, simulation.wires[w.id]])),
       pending: pending ? `${pending.id}:${pending.handle}` : null, failed: false,
-      deleted: node.type === 'COMPONENT' && !!mergedLibrary[node.componentKey ?? '']?.deleted,
+      deleted: node.type === 'COMPONENT' && !!mergedLibrary[node.componentKey ?? '']?.deleted, note: node.note,
       freeInterface: node.type === 'INPUT' || node.type === 'OUTPUT',
       onToggle: id => { setPlaying(false); applyInputs({ [id]: (inputs[id] ?? 0) === 1 ? 0 : 1 }); }, onPort,
       onValue: (id, value) => { setPlaying(false); applyInputs({ [id]: Math.trunc(value) }); },
@@ -376,7 +377,16 @@ function WorkshopCanvas(props: WorkshopViewProps) {
           <dl><dt>类型</dt><dd>{selectedNode.type === 'COMPONENT' ? '组件' : GATE_LABELS[selectedNode.type] ?? selectedNode.type}</dd>
             <dt>位宽</dt><dd>{selectedNode.type === 'COMPONENT' ? `${getPorts(selectedNode, mergedLibrary).inputs.map(p => p.bits).join(',')} → ${getPorts(selectedNode, mergedLibrary).outputs.map(p => p.bits).join(',')}` : selectedNode.bits ?? 1} bit</dd>
             <dt>当前信号</dt><dd>{selectedNode.type === 'INPUT' ? inputValues[selectedNode.id] : simulation.values[selectedNode.id] ?? 'X'}</dd></dl>
-          {selectedNode.type === 'CONST' && <label className="property-input">常量值<input aria-label="常量值" type="number" min="0" max={2 ** (selectedNode.bits ?? 1) - 1} value={selectedNode.value ?? 0}
+          <label className="property-input">名称<input aria-label="节点名称" maxLength={160} placeholder="元件名或接口显示名（保存组件时即端口名）" value={selectedNode.label}
+            onChange={e => { const label = e.target.value; if (!label.trim()) return; commit({ ...circuit, revision: circuit.revision + 1, nodes: circuit.nodes.map(n => n.id !== selectedNode.id ? n : { ...n, label }) }); }} /></label>
+          <label className="property-input">注释<textarea aria-label="节点注释" maxLength={200} rows={2} placeholder="给这个节点写点说明（只作展示，不影响电路）" value={selectedNode.note ?? ''}
+            onChange={e => { const note = e.target.value; commit({ ...circuit, revision: circuit.revision + 1, nodes: circuit.nodes.map(n => n.id !== selectedNode.id ? n : note ? { ...n, note } : { ...n, note: undefined }) }); }} /></label>
+          {selectedNode.type === 'CONSTN' && (circuit.wires.some(w => w.source === selectedNode.id)
+            ? <p className="muted">已连线的常量不能改位宽，请先断开它的导线。</p>
+            : <label className="property-input">位宽<select aria-label="多位常量位宽" value={selectedNode.bits ?? 1}
+              onChange={e => { const bits = Number(e.target.value); const value = Math.min(selectedNode.value ?? 0, 2 ** bits - 1); commit({ ...circuit, revision: circuit.revision + 1, nodes: circuit.nodes.map(n => n.id !== selectedNode.id ? n : { ...n, bits, value }) }); }}>
+              {[1, 2, 4, 8, 16].map(bits => <option key={bits} value={bits}>{bits} bit</option>)}</select></label>)}
+          {(selectedNode.type === 'CONST' || selectedNode.type === 'CONSTN') && <label className="property-input">常量值<input aria-label="常量值" type="number" min="0" max={2 ** (selectedNode.bits ?? 1) - 1} value={selectedNode.value ?? 0}
             onChange={e => { const value = Math.max(0, Math.min(2 ** (selectedNode.bits ?? 1) - 1, Math.trunc(Number(e.target.value)))); commit({ ...circuit, revision: circuit.revision + 1, nodes: circuit.nodes.map(n => n.id === selectedNode.id ? { ...n, value } : n) }); }} /></label>}
           {selectedNode.type === 'ROM' && <button className="secondary-button" onClick={() => setProgramId(selectedNode.id)}>编辑 ROM 程序</button>}
           {selectedNode.type === 'COMPONENT' && mergedLibrary[selectedNode.componentKey!]?.deleted

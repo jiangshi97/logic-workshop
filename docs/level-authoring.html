@@ -141,9 +141,9 @@ npm test                # 校验 + 快照（新关卡会让快照失败，见第
   <tr><td><code>id</code></td><td>正整数</td><td><span class="tag req">必填</span></td><td>基础目录：全局唯一；关卡包：<strong>仅本包内唯一</strong>，从 1 编起、允许跳号。全局 id = idBase + id。</td></tr>
   <tr><td><code>title</code> / <code>caption</code></td><td>string</td><td><span class="tag req">必填</span></td><td>非空。名称与副标题。</td></tr>
   <tr><td><code>goal</code> / <code>formula</code></td><td>string</td><td><span class="tag req">必填</span></td><td>非空。任务正文与数学公式。</td></tr>
-  <tr><td><code>chapter</code></td><td>正整数</td><td><span class="tag req">必填</span></td><td>≥1。上界不是写死的：装载时按「基础 7 章 + 各包 <code>chapters</code> 追加的章节数」动态检查，超出会报错并告诉你总数。</td></tr>
+  <tr><td><code>chapter</code></td><td>正整数</td><td><span class="tag req">必填</span></td><td>≥1。上界不是写死的：装载时按「基础 7 章 + 各包 <code>chapters</code> 追加的章节数」动态检查，超出会报错并告诉你总数。另外编辑器调色板按章节渐进解锁：<strong>第 6 章及以后</strong>（含包追加章节）的关卡自动开放架构期工具——教学组件页签、8/16 位总线位宽、逻辑门按所选总线位宽放置；编程关不受影响（机器画布只读）。早期章节（≤5）的关卡位宽选择只有 1/2/4。</td></tr>
   <tr><td><code>inputs</code> / <code>outputs</code></td><td><code>[端口名, 位宽][]</code></td><td><span class="tag req">必填</span></td><td>端口名必须是合法标识符 <code>[A-Za-z_][A-Za-z0-9_]*</code>（这是期望值表达式语言的限制，见第 6 节），不能用保留字 <code>div</code>/<code>mod</code>；位宽 1–32；输入与输出端口名不能重名。</td></tr>
-  <tr><td><code>allowed</code></td><td>门型数组</td><td><span class="tag opt">可选</span></td><td>本关可用的门型。省略时：id ≤ 20 的关卡按解锁表推导（NAND@2、NOT@4、AND@5、OR@6、XOR@7、XNOR@8、SPLIT/JOIN@11、CONST@19），其余关卡取全部门型。</td></tr>
+  <tr><td><code>allowed</code></td><td>门型数组</td><td><span class="tag opt">可选</span></td><td>本关可用的门型。省略时：id ≤ 20 的关卡按解锁表推导（NAND@2、NOT@4、AND@5、OR@6、XOR@7、XNOR@8、SPLIT/JOIN@11、CONST@19），其余关卡取全部门型。另有两种<strong>基础元件</strong>不受 allowed 限制、任何非编程关恒可用（无需也不应写进 allowed）：<code>BUFFER</code> 空节点（输出 = 输入，用于中转/整理导线）与 <code>CONSTN</code> 多位常量（属性面板可改 1–16 位宽与数值）。</td></tr>
   <tr><td><code>hints</code></td><td>string[3]</td><td><span class="tag req">必填</span></td><td><strong>恰好三条</strong>递进提示，一条都不能少。</td></tr>
   <tr><td><code>rewardName</code></td><td>string</td><td><span class="tag opt">可选</span></td><td>通关后把整关电路打包成组件时的默认名。</td></tr>
   <tr><td><code>defaultProgram</code></td><td>number[]</td><td><span class="tag opt">可选</span></td><td>ROM 初始指令字，最多 256 个 16 位字（0–65535）。</td></tr>
@@ -352,6 +352,7 @@ range(256)                        // → [0, 1, …, 255]</code></pre>
   <tr><td><code>catalog</code></td><td>只读目录视图</td><td><code>get(全局id)</code>、<code>all()</code>、<code>chapters()</code>。</td></tr>
   <tr><td><code>store</code></td><td>本关私有键值存储</td><td>见下。</td></tr>
   <tr><td><code>draft</code></td><td><code>{ nodes, wires }</code></td><td>触发时刻本关草稿电路的节点/连线计数（只读统计）。</td></tr>
+  <tr><td><code>importCircuit(sourceLevelId)</code></td><td><code>(number) =&gt; { nodes, wires, adaptedPorts, droppedNodes }</code></td><td>把玩家在<strong>已通关</strong>关卡的完成电路复制进本关草稿（整图替换非固定部分，可撤销）。端口一致时导线自动接回固定端口；改名/改位宽/移除的旧端口降级为<strong>空节点</strong>（BUFFER 直通，标签保留原端口名）待玩家重新接线（<code>adaptedPorts</code> 计数）；本关未解锁的门型与缺失/含未解锁内部的组件被丢弃（<code>droppedNodes</code> 计数）。来源未通关、来源是本关、编程关、超规模时抛错（toast 报告）。进入类事件在旧存档校验完成后触发，读到的通关证明一定是恢复后的；重复调用会覆盖草稿，请配合 store 做一次性标记。</td></tr>
   <tr><td><code>test</code></td><td><code>{ passed, failure?: { inputs, mismatches } }</code></td><td>仅判题类事件携带：失败时的触发输入与不匹配的输出端口名。</td></tr>
 </table>
 <h3>11.3 store：本关私有持久化</h3>

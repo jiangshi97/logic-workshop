@@ -47,7 +47,9 @@
     "SPLIT",
     "JOIN",
     "CONST",
-    "DFF"
+    "DFF",
+    "ROM",
+    "RAM"
   ],
   "hints": [
     "并行计算加减、AND 、 XOR 、 OR 、NOT 的结果。",
@@ -57,10 +59,10 @@
   "rewardName": "ALU8",
   "combinational": {
     "expect": {
-      "Y": "Op = 0 ? (A + B) mod 256 : Op = 1 ? (A - B) mod 256 : Op = 2 ? (A & B)  : Op = 3 ? (A ^ B) : Op = 4 ? (A | B) : Op = 5 ? (~A) : 0",
+      "Y": "Op = 0 ? (A + B) mod 256 : Op = 1 ? (A - B) mod 256 : Op = 2 ? (A & B)  : Op = 3 ? (A ^ B) : Op = 4 ? (A | B) : Op = 5 ? ((~A) mod 256) : 0",
       "Carry": "Op = 0 ? (A + B > 255 ? 1 : 0) : 0",
       "Borrow": "Op = 1 ? (A < B ? 1 : 0) : 0",
-      "Z": "(((Op = 0 ? (A + B) mod 256 : Op = 1 ? (A - B) mod 256 : Op = 2 ? (A & B)  : Op = 3 ? (A ^ B) : Op = 4 ? (A | B) : Op = 5 ? (~A) : 0) = 0) & (Op <= 5)) ? 1 : 0"
+      "Z": "(((Op = 0 ? (A + B) mod 256 : Op = 1 ? (A - B) mod 256 : Op = 2 ? (A & B)  : Op = 3 ? (A ^ B) : Op = 4 ? (A | B) : Op = 5 ? ((~A) mod 256) : 0) = 0) & (Op <= 5)) ? 1 : 0"
     },
     "cases": {
       "generator": "useful-computer/alu6-cases"

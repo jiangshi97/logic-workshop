@@ -4,7 +4,7 @@ import type { CircuitGraph, ComponentLibrary, Inputs, Signal } from './contracts
 import { flattenGraph } from './netlist';
 import { getPorts } from './model';
 
-type Operation = 'INPUT'|'CONST'|'BUFFER'|'NOT'|'AND'|'NAND'|'OR'|'XOR'|'XNOR'|'SPLIT'|'JOIN'|'DFF'|'ROM'|'RAM';
+type Operation = 'INPUT'|'CONST'|'CONSTN'|'BUFFER'|'NOT'|'AND'|'NAND'|'OR'|'XOR'|'XNOR'|'SPLIT'|'JOIN'|'DFF'|'ROM'|'RAM';
 /** 一条内核指令：从位槽 a/b 读操作数，结果写入位槽 output。 */
 interface Instruction {
   op:Operation; bits:number; mask:number; output:number; a:number; b:number;
@@ -75,8 +75,8 @@ export function compileGateKernel(graph:CircuitGraph,library:ComponentLibrary={}
     const source=(port:string)=>sources.get(`${id}:${port}`)??0,output=(port='out')=>slots.get(`${id}:${port}`)!;
     const op:Operation=node.type==='OUTPUT'||node.type==='INPUT'&&!root?'BUFFER':node.type as Operation;
     instructions.push({op,bits,mask,output:output(node.type==='SPLIT'?'out0':['DFF','RAM','ROM'].includes(node.type)?'q':'out'),
-      a:source(['RAM','ROM'].includes(node.type)?'addr':['INPUT','OUTPUT','SPLIT'].includes(node.type)?'in':'a'),b:source('b'),
-      ...(op==='INPUT'?{inputId:node.id}:{}),...(op==='CONST'?{constant:node.value??0}:{}),
+      a:source(['RAM','ROM'].includes(node.type)?'addr':['INPUT','OUTPUT','SPLIT','BUFFER'].includes(node.type)?'in':'a'),b:source('b'),
+      ...(op==='INPUT'?{inputId:node.id}:{}),...(['CONST','CONSTN'].includes(op)?{constant:node.value??0}:{}),
       ...(op==='JOIN'?{bus:Array.from({length:bits},(_,i)=>source(`in${i}`))}:{}),
       ...(op==='SPLIT'?{bus:Array.from({length:bits},(_,i)=>output(`out${i}`))}:{})});
     if(op==='DFF'||op==='RAM')instructions.at(-1)!.storageKey=id;
@@ -105,7 +105,7 @@ export function compileGateKernel(graph:CircuitGraph,library:ComponentLibrary={}
           if(!Number.isInteger(v)||v<0||v>mask)throw new Error(`输入 ${instruction.inputId} 超出位宽范围。`);
           k=mask;break;
         }
-        case 'CONST': k=mask;v=instruction.constant!;break;
+        case 'CONST':case 'CONSTN': k=mask;v=instruction.constant!;break;
         case 'BUFFER': k=ak&mask;v=av&k;break;
         case 'NOT': k=ak&mask;v=~av&k;break;
         case 'AND':case 'NAND':{

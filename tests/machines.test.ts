@@ -24,6 +24,14 @@ it('recognizes machine drafts but rejects modified wiring', () => {
   expect(machineKeyOf(tampered)).toBeUndefined();
 });
 
+it('treats authoring notes as cosmetic metadata that never breaks machine identity', () => {
+  const library = canonicalMachineLibrary();
+  const circuit = programmingMachine(45);
+  const annotated = { ...circuit, nodes: circuit.nodes.map(n => ({ ...n, note: `备注：${n.id}` })) };
+  expect(validateProgrammingMachine(annotated, library)).toEqual([]);
+  expect(machineKeyOf(annotated)?.key).toBe('computer-44');
+});
+
 it('filters assembly and disassembly by machine instruction subsets', () => {
   const stub = { name: '测试机', instructions: ['NOP', 'HLT'] };
   expect(assemble('NOP\nHLT', stub).words).toEqual([0x0000, 0x9000]);

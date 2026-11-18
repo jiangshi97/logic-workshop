@@ -30,12 +30,20 @@ import { assemble } from './assembler';
 import { WorkshopView } from './WorkshopView';
 import { displayNumber, isUnlocked, nextLevelId } from './progress';
 import { resolveHook, isOnceLevelEvent, type HookContext, type LevelHookKey, type TestReport } from './levelPack';
+import { basicGateTypes } from './gates';
+import { importCircuitIntoLevel } from './circuitImport';
 import '@xyflow/react/dist/style.css';
 import './styles.css';
 
 const nodeTypes = { circuit: CircuitNodeView };
 const edgeTypes = { wire: WireEdge };
 const clone = <T,>(value: T): T => structuredClone(value);
+/** 调色板里门型的中文名（按钮副标题与工坊属性面板共用口径）。 */
+const GATE_NAMES: Record<string, string> = {
+  NAND: '与非门', NOT: '非门', AND: '与门', OR: '或门', XOR: '异或门', XNOR: '同或门',
+  SPLIT: '拆分总线', JOIN: '合并总线', CONST: '常量', DFF: 'D 触发器', ROM: '程序存储器', RAM: '字节存储器',
+  BUFFER: '空节点', CONSTN: '多位常量',
+};
 
 function ToolButton({ label, children, onClick, disabled = false, active = false }: {
   label: string; children: ReactNode; onClick: () => void; disabled?: boolean; active?: boolean;
@@ -53,7 +61,9 @@ function Workshop() {
   const level = getLevel(current);
   const programming = level.mode === 'program';
   const temporal = level.mode === 'sequential' || programming;
-  const architecture = level.chapter === 6;
+  // 架构期调色板（教学组件、8/16 位总线、门按总线位宽放置）：第 6 章及以后的关卡都算——
+  // 含第 7 章编程关与关卡包追加章节；`=== 6` 会把扩展章节关回基础调色板（位宽只剩 1–4）。
+  const architecture = level.chapter >= 6;
   const teachingLibrary = useMemo(architectureLibrary, []);
   const chapterGroups = useMemo(() => chapters.map((title, index) => ({
     number: index + 1, title, lessons: levels.filter(item => item.chapter === index + 1),
@@ -156,16 +166,20 @@ function Workshop() {
   useEffect(() => { if (!failureOnly) setPage(Math.max(0, Math.floor(selectedSample / 8))); }, [selectedSample, failureOnly]);
   useEffect(() => {
     setObservedStep(null); setTestView('cases'); setProgramId(null); setProgramDirty(false); setMachineVisible(false); setBreakpoints([]);
-    setBusBits(getLevel(current).chapter === 6 ? Math.max(8, ...getLevel(current).inputPorts.map(p => p.bits)) : getLevel(current).mode === 'sequential' ? Math.max(...getLevel(current).inputPorts.map(p => p.bits)) : 4);
-    if (getLevel(current).chapter !== 6) setPaletteTab('available');
+    const entering = getLevel(current);
+    const architectureEra = entering.chapter >= 6;
+    setBusBits(architectureEra ? Math.max(8, ...entering.inputPorts.map(p => p.bits)) : entering.mode === 'sequential' ? Math.max(...entering.inputPorts.map(p => p.bits)) : 4);
+    if (!architectureEra) setPaletteTab('available');
   }, [current]);
   useEffect(() => { setObservedStep(null); }, [circuit.revision, fitEpoch]);
 
   const notify = useCallback((message: string) => setToast(message), []);
   // ---- 关卡钩子（关卡包扩展点）：事件目录与运行上下文的完整定义见 packages/level-api。
   // 一次性事件的触发记录写入存档（firedHooks）保证只触发一次；周期性事件每次都触发。
-  // 钩子只能经 notify/showMessage/本关私有 store 产生可见效果，执行出错以 toast 报告、不中断游戏。
+  // 钩子只能经 notify/showMessage/本关私有 store/importCircuit 产生可见效果，执行出错以 toast 报告、不中断游戏。
   const [hookDialog, setHookDialog] = useState<{ title: string; body: string } | null>(null);
+  // commit 在 buildHookContext 之后定义；用 ref 让钩子拿到同一份提交入口（压撤销栈 + 取消后台任务）。
+  const commitRef = useRef<((next: Circuit) => void) | null>(null);
   const buildHookContext = useCallback((event: LevelHookKey, target: Level, test?: TestReport): HookContext => {
     const snapshot = workspaceRef.current;
     const done = Object.keys(snapshot.proofs).length;
@@ -202,6 +216,16 @@ function Workshop() {
         keys: () => Object.keys(workspaceRef.current.packState?.[target.id] ?? {}),
       },
       draft: { nodes: snapshot.circuits[target.id]?.nodes.length ?? 0, wires: snapshot.circuits[target.id]?.wires.length ?? 0 },
+      importCircuit: sourceLevelId => {
+        if (target.mode === 'program') throw new Error('编程关卡不能导入电路。');
+        if (sourceLevelId === target.id) throw new Error('导入来源不能是当前关卡。');
+        const proof = snapshot.proofs[sourceLevelId];
+        if (!proof) throw new Error(`关卡 ${sourceLevelId} 还没有通关记录，无法导入它的电路。`);
+        const { circuit, report } = importCircuitIntoLevel(snapshot.circuits[target.id] ?? createCircuit(target.id), proof, snapshot.library);
+        commitRef.current?.(circuit);
+        setFitEpoch(epoch => epoch + 1);
+        return report;
+      },
       ...(test !== undefined ? { test } : {}),
     };
   }, [notify]);
@@ -217,7 +241,9 @@ function Workshop() {
     try { hook(buildHookContext(event, target, test)); }
     catch (error) { notify(`关卡钩子 ${ref} 执行出错：${(error as Error).message}`); }
   }, [notify, buildHookContext]);
-  useEffect(() => { fireHook('onEnter', level); fireHook('onEveryEnter', level); }, [current, fireHook, level]);
+  // 一次性/入场钩子等存档验证结束再触发：importCircuit 等能力要看到恢复后的通关证明与本关 store，
+  // 验证期间（旧档在 Worker 重验）先按默认工作区触发会让这类钩子拿到空数据。
+  useEffect(() => { if (verifyingInitial) return; fireHook('onEnter', level); fireHook('onEveryEnter', level); }, [current, fireHook, level, verifyingInitial]);
   const cancelTask = useCallback(() => { ++taskId.current; taskAbort.current?.abort(); taskAbort.current = null; setBusy(''); setVerifyingInitial(false); }, []);
   // 首次载入：localStorage 里的旧存档需要在 Worker 中重验证明后才替换默认工作区。
   useEffect(() => {
@@ -257,6 +283,7 @@ function Workshop() {
     setWorkspace(w => ({ ...w, circuits: { ...w.circuits, [current]: next } }));
     setPlaying(false); setPending(null);
   }, [circuit, current, cancelTask, verifyingInitial]);
+  commitRef.current = commit;
 
   // 切换计算机：换用新机电路并尽量保留当前源码（指令集不兼容时保留文本、清空 ROM 待重新应用）。
   const switchMachine = useCallback((key: string) => {
@@ -333,11 +360,17 @@ function Workshop() {
 
   const add = (type: GateType, position?: { x: number; y: number }) => {
     if (programming) return;
-    const bits = type === 'ROM' ? 16 : type === 'RAM' ? 8 : temporal || architecture || ['SPLIT', 'JOIN', 'CONST'].includes(type) ? busBits : 1;
+    const bits = type === 'ROM' ? 16 : type === 'RAM' ? 8 : temporal || architecture || ['SPLIT', 'JOIN', 'CONST', 'BUFFER', 'CONSTN'].includes(type) ? busBits : 1;
     const desired = position ?? vacantPosition(['DFF', 'ROM', 'RAM'].includes(type) ? 180 : 130, ['SPLIT', 'JOIN'].includes(type) ? Math.max(106, 46 + bits * 25) : 146);
     try { commit(addGate(circuit, type, desired, undefined, workspace.library, bits)); }
     catch (error) { notify((error as Error).message); }
   };
+
+  /** 调色板按钮（基础元件与解锁门共用）：门符号 + 中文名 + 放置位宽。 */
+  const paletteButton = (type: GateType) =>
+    <button className="component" key={type} aria-label={`添加 ${type}`} draggable onDragStart={e => { e.dataTransfer.setData('application/logic-gate', type); e.dataTransfer.effectAllowed = 'copy'; }} onClick={() => add(type)}>
+      <GateSymbol type={type} small /><span><strong>{type}</strong><small>{GATE_NAMES[type] ?? type} · {type === 'ROM' ? 16 : type === 'RAM' ? 8 : temporal || architecture || ['SPLIT', 'JOIN', 'CONST', 'BUFFER', 'CONSTN'].includes(type) ? busBits : 1} bit</small></span><Plus size={15} />
+    </button>;
 
   const makeConnection = useCallback((connection: Connection) => {
     if (programming) return;
@@ -572,7 +605,7 @@ function Workshop() {
       portValues: Object.fromEntries(getPorts(node, workspace.library).outputs.map(p => [p.id, node.type === 'INPUT' ? inputs[node.id] : simulation.portValues[`${node.id}:${p.id}`] ?? 'X'])),
       inputValues: Object.fromEntries(circuit.wires.filter(w => w.target === node.id).map(w => [w.targetHandle, simulation.wires[w.id]])),
       pending: pending ? `${pending.id}:${pending.handle}` : null, failed: showFailure && !!result?.failure?.mismatches.includes(node.id),
-      deleted: node.type === 'COMPONENT' && !!workspace.library[node.componentKey ?? '']?.deleted,
+      deleted: node.type === 'COMPONENT' && !!workspace.library[node.componentKey ?? '']?.deleted, note: node.note,
       onToggle: id => { setPlaying(false); applyInputs({ ...inputs, [id]: inputs[id] === 1 ? 0 : 1 }); }, onPort,
       onValue: (id, value) => { setPlaying(false); applyInputs({ ...inputs, [id]: Math.trunc(value) }); },
     } }));
@@ -702,8 +735,8 @@ function Workshop() {
         </div>; })}
         {!visibleLibraryEntries.length && <p className="library-empty">组件库为空</p>}
       </section>}
-      {architecture && <div className="palette-tabs" role="tablist" aria-label="组件区域"><button role="tab" aria-selected={paletteTab === 'available'} className={paletteTab === 'available' ? 'chosen' : ''} onClick={() => setPaletteTab('available')}><Cable size={14} />基础组件</button><button role="tab" aria-selected={paletteTab === 'teaching'} className={paletteTab === 'teaching' ? 'chosen' : ''} onClick={() => setPaletteTab('teaching')}><Package size={14} />教学组件</button></div>}
-      {architecture && paletteTab === 'teaching' && <section className="teaching-components palette-panel" aria-label="教学组件"><p>已学模块，可查看内部电路或使用自己的作品。同族元件用位宽选择框切换。</p>
+      {architecture && !programming && <div className="palette-tabs" role="tablist" aria-label="组件区域"><button role="tab" aria-selected={paletteTab === 'available'} className={paletteTab === 'available' ? 'chosen' : ''} onClick={() => setPaletteTab('available')}><Cable size={14} />基础组件</button><button role="tab" aria-selected={paletteTab === 'teaching'} className={paletteTab === 'teaching' ? 'chosen' : ''} onClick={() => setPaletteTab('teaching')}><Package size={14} />教学组件</button></div>}
+      {architecture && !programming && paletteTab === 'teaching' && <section className="teaching-components palette-panel" aria-label="教学组件"><p>已学模块，可查看内部电路或使用自己的作品。同族元件用位宽选择框切换。</p>
         {teachingFamilies.flatMap(family => { const variant = activeVariant(family, widthChoices[family.id]);
           return variant.versions.map(({ key, definition }, index) => <div className="library-item" key={key}>
           <button className="component" aria-label={`添加教学组件 ${definition.name}`} draggable onDragStart={e => e.dataTransfer.setData('application/logic-component', key)} onClick={() => placeComponent(key)}><Package size={23} /><span><strong>{definition.name}</strong><small>{definition.inputs.length} 输入 / {definition.outputs.length} 输出</small></span><Plus size={15} /></button>
@@ -715,12 +748,10 @@ function Workshop() {
           </div>
         </div>); })}
       </section>}
-      {!programming && (!architecture || paletteTab === 'available') && <div className="components-section palette-panel">{!architecture && <div className="sidebar-section-title"><Cable size={14} /><span>可用组件</span><span className="component-count">{level.allowed.length}</span></div>}
-        {level.allowed.includes('SPLIT') && <label className="bus-size">元件位宽<select aria-label="总线位宽" value={busBits} onChange={e => setBusBits(Number(e.target.value))}>{level.allowed.includes('CONST') && <option value="1">1 bit</option>}<option value="2">2 bit</option><option value="4">4 bit</option>{(temporal || architecture) && <option value="8">8 bit</option>}{architecture && <option value="16">16 bit</option>}</select></label>}
-        {level.allowed.length === 0 ? <div className="wire-component"><Cable size={26} /><div><strong>导线</strong><span>1 bit</span></div></div> : level.allowed.map(type =>
-          <button className="component" key={type} aria-label={`添加 ${type}`} draggable onDragStart={e => { e.dataTransfer.setData('application/logic-gate', type); e.dataTransfer.effectAllowed = 'copy'; }} onClick={() => add(type)}>
-            <GateSymbol type={type} small /><span><strong>{type}</strong><small>{({ NAND: '与非门', NOT: '非门', AND: '与门', OR: '或门', XOR: '异或门', XNOR: '同或门', SPLIT: '拆分总线', JOIN: '合并总线', CONST: '常量', DFF: 'D 触发器', ROM: '程序存储器', RAM: '字节存储器' })[type]} · {type === 'ROM' ? 16 : type === 'RAM' ? 8 : temporal || architecture || ['SPLIT', 'JOIN', 'CONST'].includes(type) ? busBits : 1} bit</small></span><Plus size={15} />
-          </button>)}
+      {!programming && (!architecture || paletteTab === 'available') && <div className="components-section palette-panel">{!architecture && <div className="sidebar-section-title"><Cable size={14} /><span>可用组件</span><span className="component-count">{level.allowed.length + basicGateTypes.length}</span></div>}
+        <label className="bus-size">元件位宽<select aria-label="总线位宽" value={busBits} onChange={e => setBusBits(Number(e.target.value))}><option value="1">1 bit</option><option value="2">2 bit</option><option value="4">4 bit</option>{(temporal || architecture) && <option value="8">8 bit</option>}{architecture && <option value="16">16 bit</option>}</select></label>
+        {basicGateTypes.map(type => paletteButton(type))}
+        {level.allowed.length === 0 ? <div className="wire-component"><Cable size={26} /><div><strong>导线</strong><span>1 bit</span></div></div> : level.allowed.map(type => paletteButton(type))}
       </div>}
       {programming && <div className="programming-sidebar-note"><strong>从电路到程序</strong><p>本阶段使用上一阶段的八位计算机。编写汇编，观察取指与执行，再用多组输入验证算法。CPU结构固定，可查看内部电路。</p></div>}
       </div>
@@ -778,7 +809,7 @@ function Workshop() {
                 if (JSON.stringify(before.nodes.map(n => n.position)) !== JSON.stringify(nodes.map(n => n.position))) commit({ ...circuit, nodes, revision: circuit.revision + 1 }, before);
               }}
               onPaneClick={() => { setPending(null); setSelection({ nodes: [], wires: [] }); }}
-              onDrop={event => { event.preventDefault(); const position = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }); const type = event.dataTransfer.getData('application/logic-gate') as GateType; const key = event.dataTransfer.getData('application/logic-component'); if (level.allowed.includes(type)) add(type, position); if (key) placeComponent(key, position); }}
+              onDrop={event => { event.preventDefault(); const position = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }); const type = event.dataTransfer.getData('application/logic-gate') as GateType; const key = event.dataTransfer.getData('application/logic-component'); if (level.allowed.includes(type) || basicGateTypes.includes(type)) add(type, position); if (key) placeComponent(key, position); }}
               onDragOver={event => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; }}
               fitView fitViewOptions={{ padding: 0.3 }} minZoom={0.08} maxZoom={1.6} snapToGrid snapGrid={[10, 10]}
               panOnDrag={[1, 2]} selectionOnDrag selectionKeyCode={null} deleteKeyCode={null} multiSelectionKeyCode="Shift"
@@ -824,10 +855,10 @@ function Workshop() {
           <div className="task-panel-scroll">
             {panel === 'task' ? <><div className="task-eyebrow">关卡 {String(displayNumber(current)).padStart(2, '0')}<span>{workspace.proofs[current] ? '已完成' : '进行中'}</span></div>
               <h1>{level.title}</h1>
-              {architecture && <ArchitecturePanel simulation={simulation} program={circuit.nodes.find(n => n.id === 'program' && n.type === 'ROM')} disabled={!!busy} onEdit={() => { setPlaying(false); setProgramId('program'); }} />}
+              {architecture && level.mode === 'sequential' && <ArchitecturePanel simulation={simulation} program={circuit.nodes.find(n => n.id === 'program' && n.type === 'ROM')} disabled={!!busy} onEdit={() => { setPlaying(false); setProgramId('program'); }} />}
               {programming && <ArchitecturePanel simulation={simulation} disabled={!!busy} onEdit={() => {}} />}
               <div className="goal-section"><h3>目标</h3><p>{level.goal}</p><div className="formula">{level.formula}</div>
-                {architecture && current >= 37 && <button className="secondary-button instruction-spec-button" onClick={() => setInstructionSpecOpen(true)}><BookOpen size={14} />查看指令规范</button>}
+                {architecture && level.mode === 'sequential' && current >= 37 && <button className="secondary-button instruction-spec-button" onClick={() => setInstructionSpecOpen(true)}><BookOpen size={14} />查看指令规范</button>}
               </div>
               {temporal && <div className="timing-help"><Clock3 size={15} /><p>改变输入不会推进时钟。单步周期让全部 DFF 同时采样旧值，再更新输出。清零状态只重启试验；复位输入 R 需要在时钟沿生效。</p></div>}
               <div className="interface-section"><h3>接口</h3>{level.inputPorts.map(p => <div key={p.id}><span>输入</span><strong>{p.label}</strong><small>{p.bits} bit</small></div>)}{level.outputPorts.map(p => <div key={p.id}><span>输出</span><strong>{p.label}</strong><small>{p.bits} bit</small></div>)}</div>
@@ -851,7 +882,16 @@ function Workshop() {
                   : <><CircuitBoard size={23} /><strong>{result && !resultCurrent ? '电路已修改' : '等待验证'}</strong><p>{result && !resultCurrent ? '重新测试当前电路。' : temporal ? '完成连接后，测试连续输入、保持、复位与时钟沿。' : level.cases ? '完成连接后，运行公开测试集。' : '完成连接后，测试所有输入组合。'}</p></>}
               </div>
             </> : <div className="properties-section"><h3>所选对象</h3>{selectedNode ? <><h1>{selectedNode.label}</h1><dl><dt>类型</dt><dd>{selectedNode.type}</dd><dt>位宽</dt><dd>{selectedNode.type === 'COMPONENT' ? `${getPorts(selectedNode, workspace.library).inputs.map(p => p.bits).join(',')} → ${getPorts(selectedNode, workspace.library).outputs.map(p => p.bits).join(',')}` : selectedNode.bits ?? 1} bit</dd><dt>当前信号</dt><dd>{selectedNode.type === 'INPUT' ? inputs[selectedNode.id] : simulation.values[selectedNode.id] ?? 'X'}</dd><dt>位置</dt><dd>{Math.round(selectedNode.position.x)}, {Math.round(selectedNode.position.y)}</dd></dl>
-                {!programming && selectedNode.type === 'CONST' && <label className="property-input">常量值<input aria-label="常量值" type="number" min="0" max={2 ** (selectedNode.bits ?? 1) - 1} value={selectedNode.value ?? 0} onChange={e => { const value = Math.max(0, Math.min(2 ** (selectedNode.bits ?? 1) - 1, Math.trunc(Number(e.target.value)))); commit({ ...circuit, revision: circuit.revision + 1, nodes: circuit.nodes.map(n => n.id === selectedNode.id ? { ...n, value } : n) }); }} /></label>}
+                {!programming && selectedNode.type !== 'INPUT' && selectedNode.type !== 'OUTPUT' && !(selectedNode.id === 'program' && [38, 44].includes(current)) && <label className="property-input">名称<input aria-label="节点名称" maxLength={160} placeholder="给这个元件起个名字，便于区分" value={selectedNode.label}
+                  onChange={e => { const label = e.target.value; if (!label.trim()) return; commit({ ...circuit, revision: circuit.revision + 1, nodes: circuit.nodes.map(n => n.id !== selectedNode.id ? n : { ...n, label }) }); }} /></label>}
+                <label className="property-input">注释<textarea aria-label="节点注释" maxLength={200} rows={2} placeholder="给这个节点写点说明（只作展示，不影响判题）" value={selectedNode.note ?? ''}
+                  onChange={e => { const note = e.target.value; commit({ ...circuit, revision: circuit.revision + 1, nodes: circuit.nodes.map(n => n.id !== selectedNode.id ? n : note ? { ...n, note } : { ...n, note: undefined }) }); }} /></label>
+                {!programming && selectedNode.type === 'CONSTN' && (circuit.wires.some(w => w.source === selectedNode.id)
+                  ? <p className="muted">已连线的常量不能改位宽，请先断开它的导线。</p>
+                  : <label className="property-input">位宽<select aria-label="多位常量位宽" value={selectedNode.bits ?? 1}
+                    onChange={e => { const bits = Number(e.target.value); const value = Math.min(selectedNode.value ?? 0, 2 ** bits - 1); commit({ ...circuit, revision: circuit.revision + 1, nodes: circuit.nodes.map(n => n.id !== selectedNode.id ? n : { ...n, bits, value }) }); }}>
+                    {[1, 2, 4, 8, 16].map(bits => <option key={bits} value={bits}>{bits} bit</option>)}</select></label>)}
+                {!programming && (selectedNode.type === 'CONST' || selectedNode.type === 'CONSTN') && <label className="property-input">常量值<input aria-label="常量值" type="number" min="0" max={2 ** (selectedNode.bits ?? 1) - 1} value={selectedNode.value ?? 0} onChange={e => { const value = Math.max(0, Math.min(2 ** (selectedNode.bits ?? 1) - 1, Math.trunc(Number(e.target.value)))); commit({ ...circuit, revision: circuit.revision + 1, nodes: circuit.nodes.map(n => n.id === selectedNode.id ? { ...n, value } : n) }); }} /></label>}
                 {!programming && selectedNode.type === 'ROM' && <button className="secondary-button" onClick={() => { setPlaying(false); setProgramId(selectedNode.id); }}>编辑 ROM 程序</button>}
                 {selectedNode.type === 'COMPONENT' && workspace.library[selectedNode.componentKey!]?.deleted ? <><p className="deleted-component-note">该组件已从组件库删除，请替换或移除此残留实例。</p><button className="secondary-button" onClick={() => openReplace(selectedNode.id)}><Replace size={14} />替换组件</button></> : selectedNode.type === 'COMPONENT' && <><button className="secondary-button" onClick={() => setInspect(workspace.library[selectedNode.componentKey!])}><Eye size={14} />查看内部电路</button><button className="secondary-button" onClick={() => { try { commit(expandComponent(circuit, selectedNode.id, workspace.library)); setSelection({ nodes: [], wires: [] }); } catch (error) { notify((error as Error).message); } }}><UnfoldHorizontal size={14} />展开组件</button><button className="secondary-button" onClick={() => openReplace(selectedNode.id)}><Replace size={14} />替换组件</button></>}
                 {programming || selectedNode.type === 'INPUT' || selectedNode.type === 'OUTPUT' || (selectedNode.id === 'program' && [38, 44].includes(current)) ? <p className="muted">关卡固定端口 / 程序存储器</p> : <button className="secondary-button" onClick={deleteSelected}><Trash2 size={14} />删除组件</button>}</>

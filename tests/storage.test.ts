@@ -1,7 +1,7 @@
 import { levels } from '../src/levels';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createWorkspace, loadWorkspace, parseWorkspace, serializeWorkspace } from '../src/storage';
-import { connect, createCircuit } from '../src/model';
+import { addGate, connect, createCircuit } from '../src/model';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -120,6 +120,18 @@ it('synthesizes missing drafts instead of rejecting sparse v7 saves', () => {
   expect(restored.currentLevel).toBe(2);
 });
 
+it('round-trips basic components (BUFFER/CONSTN) and renamed node labels', () => {
+  const state = createWorkspace();
+  let draft = addGate(state.circuits[2], 'BUFFER', { x: 300, y: 120 }, 'relay', {}, 1);
+  draft = addGate(draft, 'CONSTN', { x: 300, y: 300 }, 'imm', {}, 4);
+  state.circuits[2] = { ...draft, nodes: draft.nodes.map(n => n.id === 'imm' ? { ...n, value: 9, label: '操作码' } : n) };
+  const restored = parseWorkspace(serializeWorkspace(state));
+  const buffer = restored.circuits[2].nodes.find(n => n.id === 'relay')!;
+  const constant = restored.circuits[2].nodes.find(n => n.id === 'imm')!;
+  expect(buffer).toMatchObject({ type: 'BUFFER', bits: 1 });
+  expect(constant).toMatchObject({ type: 'CONSTN', bits: 4, value: 9, label: '操作码' });
+});
+
 it('serializes sparsely: untouched drafts and canonical components never reach the file', () => {
   const state = createWorkspace();
   state.circuits[1] = connect(state.circuits[1], 'A', 'out', 'Y', 'in');
@@ -153,6 +165,18 @@ it('round-trips one-shot hook trigger records and filters junk events', () => {
   expect(parseWorkspace(serializeWorkspace(state), { verifyProofs: false }).firedHooks).toEqual({ 45: ['onFirstClear', 'onEnter'] });
   const junk = JSON.stringify({ ...state, firedHooks: { 999: ['onEnter'], 45: ['nonsense', 'onFirstFail'], bad: ['onEnter'] } });
   expect(parseWorkspace(junk, { verifyProofs: false }).firedHooks).toEqual({ 45: ['onFirstFail'] });
+});
+
+it('round-trips per-node authoring notes and rejects invalid ones', () => {
+  const state = createWorkspace();
+  const withNote = state.circuits[1].nodes.map(node => node.id === 'A' ? { ...node, note: '被加数：来自开关的上一位操作数' } : node);
+  state.circuits[1] = { ...state.circuits[1], nodes: withNote };
+  const restored = parseWorkspace(serializeWorkspace(state), { verifyProofs: false });
+  expect(restored.circuits[1].nodes.find(node => node.id === 'A')?.note).toBe('被加数：来自开关的上一位操作数');
+  expect(restored.circuits[1].nodes.find(node => node.id !== 'A')?.note).toBeUndefined();
+  const junk = JSON.stringify({ ...state, circuits: { ...state.circuits,
+    1: { ...state.circuits[1], nodes: state.circuits[1].nodes.map(node => node.id === 'A' ? { ...node, note: 'x'.repeat(201) } : node) } } });
+  expect(() => parseWorkspace(junk, { verifyProofs: false })).toThrow(/注释/);
 });
 
 it('round-trips per-level pack state and drops junk or oversized entries', () => {

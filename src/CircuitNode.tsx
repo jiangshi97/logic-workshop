@@ -9,7 +9,7 @@ export interface CircuitNodeData extends Record<string, unknown> {
   kind: NodeType; label: string; value: Signal; bits: number;
   ports: { inputs: Port[]; outputs: Port[] }; portValues: Record<string, Signal>;
   inputValues: Record<string, Signal>; pending: string | null; failed: boolean;
-  readOnly?: boolean; deleted?: boolean; freeInterface?: boolean;
+  readOnly?: boolean; deleted?: boolean; freeInterface?: boolean; note?: string;
   onToggle: (id: string) => void; onValue: (id: string, value: number) => void;
   onPort: (id: string, handle: string, direction: 'input' | 'output') => void;
 }
@@ -25,13 +25,14 @@ export function portTop(index: number, total: number) {
 /** 门符号：组合门用 SVG 绘制经典形状，SPLIT/JOIN/CONST 与存储元件用图标。 */
 export function GateSymbol({ type, small = false }: { type: GateType; small?: boolean }) {
   if (type === 'DFF' || type === 'ROM' || type === 'RAM') return <MemoryStick className={small ? 'gate-symbol small' : 'gate-symbol'} aria-label={type === 'DFF' ? 'DFF 触发器' : `${type} 存储器`} />;
-  if (type === 'SPLIT' || type === 'JOIN' || type === 'CONST') {
+  if (type === 'SPLIT' || type === 'JOIN' || type === 'CONST' || type === 'CONSTN') {
     const Icon = type === 'SPLIT' ? Split : type === 'JOIN' ? Combine : Hash;
     return <Icon className={small ? 'gate-symbol small' : 'gate-symbol'} aria-label={type} />;
   }
   const or = type === 'OR' || type === 'XOR' || type === 'XNOR';
   return <svg className={small ? 'gate-symbol small' : 'gate-symbol'} viewBox="0 0 100 64" aria-label={`${type} 逻辑门`}>
     {type === 'NOT' ? <><path d="M18 8 L18 56 L67 32 Z" /><circle cx="73" cy="32" r="6" /><path d="M5 32 H18 M79 32 H95" /></>
+      : type === 'BUFFER' ? <><path d="M18 8 L18 56 L70 32 Z" /><path d="M5 32 H18 M82 32 H95" /></>
       : <><path d={or ? 'M20 8 Q40 32 20 56 Q64 56 78 32 Q64 8 20 8 Z' : 'M24 8 H47 A24 24 0 0 1 47 56 H24 Z'} />
         {(type === 'XOR' || type === 'XNOR') && <path d="M12 8 Q32 32 12 56" />}
         {(type === 'NAND' || type === 'XNOR') && <circle cx="83" cy="32" r="5" />}
@@ -88,6 +89,7 @@ export function CircuitNodeView({ id, data, selected }: NodeProps<FlowNode>) {
       : <div className={`gate-body ${['COMPONENT', 'DFF', 'ROM', 'RAM'].includes(data.kind) ? 'component-body' : ''} ${data.kind === 'SPLIT' || data.kind === 'JOIN' ? 'bus-body' : ''}`}>{data.kind === 'COMPONENT' ? <Package size={24} /> : <GateSymbol type={data.kind as GateType} />}<span className="node-signal">{displayValue}</span></div>}
     {data.ports.inputs.map((p, i) => port(p, 'input', i, data.ports.inputs.length))}
     {data.ports.outputs.map((p, i) => port(p, 'output', i, data.ports.outputs.length))}
+    {data.note && <div className="node-note" data-testid={`node-note-${id}`}>{data.note}</div>}
     {(isInput || isOutput) && !data.freeInterface && <span className="fixed-marker" title="关卡固定端口"><LockKeyhole size={9} /></span>}
   </div>;
 }

@@ -1,35 +1,35 @@
-// 指令集规格（ISA 唯一权威）与架构阶段参考模型。
+// v1 架构阶段参考模型：指令集权威（编码/译码/汇编）已上移到 isa.ts 的 computerIsa，
+// 这里保留 v1 的指令参考表（App 展示用，由 ISA 派生）、演示 ROM 与独立参考 CPU。
 // 16 位指令布局：Opcode[15:12] · Param[11:8] · Imm[7:0]，共 10 条指令；不满足保留位约束的编码为非法指令。
 // architectureOracle 是独立参考 CPU（三阶段状态机），期望值全部由此产生，不引用任何电路。
 import type { Inputs, Outputs } from './contracts';
+import { computerIsa } from './isa';
+import type { DecodedInstruction, OperandForm } from './isa';
 
-const instructionNames = ['NOP', 'MOVI', 'ADD', 'SUB', 'LOAD', 'STORE', 'JMP', 'JZ', 'OUT', 'HLT'];
+/** 参考表的操作数说明按操作数形态生成；8 位等字样是 v1 布局的口径。 */
+const operandDoc: Record<OperandForm, { param: string; immediate: string }> = {
+  'fixed': { param: '必须为 0', immediate: '必须为 0' },
+  'register-imm': { param: computerIsa.registers.map((r, i) => `${i}=${r}`).join('，'), immediate: '8 位立即数' },
+  'byte': { param: '必须为 0', immediate: '8 位地址' },
+  'target': { param: '必须为 0', immediate: '8 位地址' },
+};
 
-export const instructionSet = [
-  { opcode: 0, name: 'NOP', param: '必须为 0', immediate: '必须为 0', effect: '不执行操作' },
-  { opcode: 1, name: 'MOVI', param: '0=A，1=B', immediate: '8 位立即数', effect: '将立即数写入 A 或 B' },
-  { opcode: 2, name: 'ADD', param: '必须为 0', immediate: '必须为 0', effect: 'A ← A + B' },
-  { opcode: 3, name: 'SUB', param: '必须为 0', immediate: '必须为 0', effect: 'A ← A - B' },
-  { opcode: 4, name: 'LOAD', param: '必须为 0', immediate: '8 位地址', effect: 'A ← RAM[地址]' },
-  { opcode: 5, name: 'STORE', param: '必须为 0', immediate: '8 位地址', effect: 'RAM[地址] ← A' },
-  { opcode: 6, name: 'JMP', param: '必须为 0', immediate: '8 位地址', effect: 'PC ← 地址' },
-  { opcode: 7, name: 'JZ', param: '必须为 0', immediate: '8 位地址', effect: 'Z=1 时 PC ← 地址' },
-  { opcode: 8, name: 'OUT', param: '必须为 0', immediate: '必须为 0', effect: 'Out ← A' },
-  { opcode: 9, name: 'HLT', param: '必须为 0', immediate: '必须为 0', effect: '停机' },
-] as const;
+export const instructionSet = computerIsa.instructions.map(instruction => ({
+  opcode: instruction.opcode,
+  name: instruction.mnemonic,
+  param: operandDoc[instruction.form].param,
+  immediate: operandDoc[instruction.form].immediate,
+  effect: instruction.effect,
+}));
 
-/** 编码一条指令字：高 4 位操作码、中 4 位参数、低 8 位立即数。 */
+/** 编码一条指令字：高 4 位操作码、中 4 位参数、低 8 位立即数（实现见 isa.ts）。 */
 export function encodeInstruction(op: number, param = 0, imm = 0): number {
-  return ((op & 15) << 12) | ((param & 15) << 8) | (imm & 255);
+  return computerIsa.encode(op, param, imm);
 }
 
 /** 译码并校验：MOVI 参数只允许 0/1，访存/跳转参数必须为 0，无立即数指令的 Imm 也必须为 0。 */
-export function decodeInstruction(word: number): { opcode: number; param: number; imm: number; valid: boolean; name: string } {
-  const opcode = (word >>> 12) & 15, param = (word >>> 8) & 15, imm = word & 255;
-  const valid = opcode === 1 ? param <= 1
-    : opcode >= 4 && opcode <= 7 ? param === 0
-    : [0, 2, 3, 8, 9].includes(opcode) && param === 0 && imm === 0;
-  return { opcode, param, imm, valid, name: instructionNames[opcode] ?? 'INVALID' };
+export function decodeInstruction(word: number): DecodedInstruction {
+  return computerIsa.decode(word);
 }
 
 /** Programs contain only ROM data: the simulator still executes the player's graph. */

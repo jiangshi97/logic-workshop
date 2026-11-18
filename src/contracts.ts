@@ -1,6 +1,6 @@
 // 全局数据契约：电路、组件、仿真与判题共用的类型定义。
 // 仅包含类型，不包含任何逻辑；修改这里会影响所有模块，需同步检查判题与存档解析。
-export type GateType = 'NAND' | 'NOT' | 'AND' | 'OR' | 'XOR' | 'XNOR' | 'CONST' | 'SPLIT' | 'JOIN' | 'DFF' | 'ROM' | 'RAM';
+export type GateType = 'NAND' | 'NOT' | 'AND' | 'OR' | 'XOR' | 'XNOR' | 'CONST' | 'SPLIT' | 'JOIN' | 'DFF' | 'ROM' | 'RAM' | 'BUFFER' | 'CONSTN';
 export type NodeType = 'INPUT' | 'OUTPUT' | GateType | 'COMPONENT';
 export type Inputs = Record<string, number>;
 export type Outputs = Record<string, number>;
@@ -10,6 +10,8 @@ export interface Port { id: string; label: string; bits: number; }
 export interface CircuitNode {
   id: string; type: NodeType; label: string; position: { x: number; y: number };
   bits?: number; value?: number; componentKey?: string; words?: number[]; programSource?: string;
+  /** 作者备注：纯展示元数据，显示在节点下方与属性面板；不参与判题、机器识别与电路比较。 */
+  note?: string;
 }
 export interface Wire { id: string; source: string; sourceHandle: string; target: string; targetHandle: string; }
 export interface CircuitGraph { nodes: CircuitNode[]; wires: Wire[]; }

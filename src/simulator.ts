@@ -50,9 +50,9 @@ function compile(circuit:Circuit,library:ComponentLibrary) {
       continue;
     }
     const type=node.type==='INPUT'?root?'Input':'Repeater':node.type==='OUTPUT'?root?'Output':'Repeater':
-      ({NAND:'Nand',NOT:'Nand',AND:'And',OR:'Or',XOR:'Xor',XNOR:'Xnor',CONST:'Constant',SPLIT:'BusUngroup',JOIN:'BusGroup'} as const)[node.type as Exclude<CircuitNode['type'],'INPUT'|'OUTPUT'|'COMPONENT'|'DFF'|'ROM'|'RAM'>];
+      ({NAND:'Nand',NOT:'Nand',AND:'And',OR:'Or',XOR:'Xor',XNOR:'Xnor',CONST:'Constant',CONSTN:'Constant',BUFFER:'Repeater',SPLIT:'BusUngroup',JOIN:'BusGroup'} as const)[node.type as Exclude<CircuitNode['type'],'INPUT'|'OUTPUT'|'COMPONENT'|'DFF'|'ROM'|'RAM'>];
     devices[id]={type,bits,label:id,net:node.label,
-      ...(node.type==='CONST'?{constant:(node.value??0).toString(2).padStart(bits,'0')}:{}),
+      ...(['CONST','CONSTN'].includes(node.type)?{constant:(node.value??0).toString(2).padStart(bits,'0')}:{}),
       ...(['SPLIT','JOIN'].includes(node.type)?{groups:Array(bits).fill(1)}:{})};
   }
   for (const wire of flat.wires) for (const to of actual(wire.to)) connectors.push({from:actual(wire.from)[0],to});

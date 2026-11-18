@@ -169,9 +169,8 @@ export function referenceCircuit(levelId: number): Circuit {
       b.output(b.gate('AND', add.cout, oneHot[0]), 'Carry');
       b.output(b.gate('AND', b.gate('NOT', sub.cout), oneHot[1]), 'Borrow');
       const anyBit = b.split(y, 8).reduce((acc, bit) => b.gate('OR', acc, bit));
-      // 注意：Z 的判据是比较【表达式原始值】——Op=5 的 ~A 是整数按位非（可为负），不会等于 0，
-      // 因此该运算下 Z 恒为 0，与字节化后的 Y 无关（见关卡 expect 公式）。
-      const zValid = oneHot.slice(0, 5).reduce((acc, sel) => b.gate('OR', acc, sel));
+      // Z = (Y = 0) 且 Op 合法（0..5）——Y 已按字节取值，NOT 也按 255−A 参与比较（与 expect 公式的 mod 256 一致）。
+      const zValid = oneHot.reduce((acc, sel) => b.gate('OR', acc, sel));
       b.output(b.gate('AND', b.gate('NOT', anyBit), zValid), 'Z');
       break;
     }

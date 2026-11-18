@@ -4,7 +4,7 @@ import { getLevel } from './levels';
 import { createId } from './id';
 import { hasCombinationalCycle } from './netlist';
 import { isProgrammingLevel, machineForLevel, machineKeyOf, validateProgrammingMachine } from './machines';
-import { gateTypes } from './gates';
+import { gateTypes, basicGateTypes } from './gates';
 import type { Circuit, CircuitGraph, CircuitNode, ComponentLibrary, GateType, NodeType, Port } from './contracts';
 export type { Circuit, CircuitGraph, CircuitNode, Wire, NodeType } from './contracts';
 
@@ -17,8 +17,8 @@ export function getPorts(node: CircuitNode, library: ComponentLibrary = {}): { i
     if (!definition) throw new Error('组件依赖缺失。');
     return { inputs:definition.inputs, outputs:definition.outputs };
   }
-  if (node.type === 'INPUT' || node.type === 'CONST') return { inputs:[], outputs:[p('out',bits)] };
-  if (node.type === 'OUTPUT') return { inputs:[p('in',bits)], outputs:[] };
+  if (node.type === 'INPUT' || node.type === 'CONST' || node.type === 'CONSTN') return { inputs:[], outputs:[p('out',bits)] };
+  if (node.type === 'OUTPUT' || node.type === 'BUFFER') return { inputs:[p('in',bits)], outputs: node.type === 'OUTPUT' ? [] : [p('out',bits)] };
   if (node.type === 'DFF') return { inputs:[p('d',bits),p('rst',1)], outputs:[p('q',bits)] };
   if (node.type === 'ROM') return { inputs:[p('addr',8)], outputs:[p('q',16)] };
   if (node.type === 'RAM') return { inputs:[p('addr',8),p('d',8),p('we',1),p('rst',1)], outputs:[p('q',8)] };
@@ -52,12 +52,13 @@ function validateGraph(graph: CircuitGraph, library: ComponentLibrary): string[]
   for (const node of graph.nodes) {
     if (!node.position || !Number.isFinite(node.position.x) || !Number.isFinite(node.position.y)) errors.push('组件位置无效。');
     if (typeof node.label!=='string' || node.label.length>160) errors.push('组件标签无效。');
+    if (node.note !== undefined && (typeof node.note !== 'string' || node.note.length > 200)) errors.push('节点注释必须为至多 200 字符的文本。');
     if (!['INPUT','OUTPUT','COMPONENT',...gateTypes].includes(node.type)) errors.push('组件类型无效。');
     if (![1,2,4,8,16].includes(node.bits??1)) errors.push('端口位宽无效。');
     if (node.type==='ROM'&&node.bits!==16||node.type==='RAM'&&node.bits!==8) errors.push('存储器位宽无效。');
     if (node.words!==undefined&&(node.type!=='ROM'||!Array.isArray(node.words)||node.words.length>256||Array.from(node.words).some(w=>!Number.isInteger(w)||w<0||w>65535))) errors.push('ROM 程序字无效。');
     if(node.programSource!==undefined&&(node.type!=='ROM'||typeof node.programSource!=='string'||node.programSource.length>32000))errors.push('ROM 程序源文本无效。');
-    if (node.type === 'CONST' && (!Number.isInteger(node.value??0)||(node.value??0)<0||(node.value??0)>=2**(node.bits??1))) errors.push('常量超出位宽范围。');
+    if (['CONST','CONSTN'].includes(node.type) && (!Number.isInteger(node.value??0)||(node.value??0)<0||(node.value??0)>=2**(node.bits??1))) errors.push('常量超出位宽范围。');
     if (node.type === 'COMPONENT' && !Object.hasOwn(library,node.componentKey??'')) errors.push('组件依赖缺失。');
   }
   const driven = new Set<string>();
@@ -147,7 +148,7 @@ export function validateCircuit(circuit: Circuit, library: ComponentLibrary = {}
         expandedNodes+=def.graph.nodes.length;expandedWires+=def.graph.wires.length;
         if (expandedNodes>2000||expandedWires>5000) { errors.push('组件展开超过规模限制。');return; }
         check(def.graph,depth+1);
-      } else if (n.type!=='INPUT'&&n.type!=='OUTPUT'&&!level.allowed.includes(n.type)) errors.push('当前关卡不能使用这个逻辑门。');
+      } else if (n.type!=='INPUT'&&n.type!=='OUTPUT'&&!basicGateTypes.includes(n.type)&&!level.allowed.includes(n.type)) errors.push('当前关卡不能使用这个逻辑门。');
     }
   };
   if (!errors.length) check(circuit,0);
