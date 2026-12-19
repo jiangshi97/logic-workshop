@@ -207,10 +207,12 @@ JSON 只保留人写的内容与一个名字，编译期由 `src/levelGenerators
 判定、存档源码校验与指令展示都会按该机 ISA 进行，新指令集只需实现同一个 `Isa` 接口。
 **新计算机也可以由关卡包注册**（见下节 `machines` 扩展点）。
 
-时序（建造）关也有对应的 `"machine"` 键（`sequential` 段内），但它**只影响展示**：绑定机器的
-指令参考表、指令集对话框与架构面板按该机的 ISA 展示（如 minirv 机的 17 条指令表），判题仍完全由
-场景帧决定。同一台机器既可以是建造关的教学对象（`sequential.machine`）又可以是编程关的目标
-（`program.machine`）——useful-computer 包的 `minirv-925` 就是两处并用。
+时序（建造）关与组合关也有对应的 `"machine"` 键（`sequential` / `combinational` 段内），但它**只影响展示**：
+绑定机器的指令参考表、指令集对话框（「查看指令规范」按钮）与架构面板按该机的 ISA 展示（如 minirv 机的
+17 条指令表，首列是每条指令的编码位段与保留位约束），判题仍完全由场景帧或 expect 公式决定。
+同一台机器既可以是建造关的教学对象（`sequential.machine` / `combinational.machine`——923 组合控制器
+关就靠后者让玩家对照指令编码）又可以是编程关的目标（`program.machine`）——useful-computer 包的
+`minirv-925` 三处并用。
 
 ## 关卡包：新增关卡的入口
 

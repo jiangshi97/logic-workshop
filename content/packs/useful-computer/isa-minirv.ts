@@ -41,26 +41,28 @@ interface MinirvInstruction extends IsaInstruction {
   readonly major: number;
   /** funct3 位段 word[8:6]；I 型格式的该位段并入立即数（仅要求 [8]=0），本字段记 0 占位。 */
   readonly funct3: number;
+  /** 指令参考表的编码列：主操作码·funct3 位段与保留位约束（§4 合法集的逐条对照源）。 */
+  readonly encoding: string;
 }
 
 const instructionTable: readonly MinirvInstruction[] = [
-  { mnemonic: 'ADD', opcode: 0, major: 0, funct3: 0, form: 'rrr', effect: 'rd ← rs1 + rs2（mod 256）' },
-  { mnemonic: 'SUB', opcode: 1, major: 0, funct3: 0, form: 'rrr', effect: 'rd ← rs1 - rs2（mod 256）' },
-  { mnemonic: 'XOR', opcode: 2, major: 0, funct3: 4, form: 'rrr', effect: 'rd ← rs1 按位异或 rs2' },
-  { mnemonic: 'OR', opcode: 3, major: 0, funct3: 6, form: 'rrr', effect: 'rd ← rs1 按位或 rs2' },
-  { mnemonic: 'AND', opcode: 4, major: 0, funct3: 7, form: 'rrr', effect: 'rd ← rs1 按位与 rs2' },
-  { mnemonic: 'NOT', opcode: 5, major: 0, funct3: 5, form: 'rr', effect: 'rd ← rs1 按位取反' },
-  { mnemonic: 'ADDI', opcode: 6, major: 1, funct3: 0, form: 'rri', effect: 'rd ← rs1 + 立即数（mod 256）' },
-  { mnemonic: 'LB', opcode: 7, major: 2, funct3: 0, form: 'load', effect: 'rd ← RAM[(rs1 + imm) mod 256]' },
-  { mnemonic: 'SB', opcode: 8, major: 3, funct3: 0, form: 'store', effect: 'RAM[(rs1 + imm) mod 256] ← rs2' },
-  { mnemonic: 'BEQ', opcode: 9, major: 4, funct3: 0, form: 'branch', effect: 'rs1 = rs2 时相对跳转' },
-  { mnemonic: 'BNE', opcode: 10, major: 4, funct3: 1, form: 'branch', effect: 'rs1 ≠ rs2 时相对跳转' },
-  { mnemonic: 'BLTU', opcode: 11, major: 4, funct3: 6, form: 'branch', effect: 'rs1 < rs2（无符号）时相对跳转' },
-  { mnemonic: 'BGEU', opcode: 12, major: 4, funct3: 7, form: 'branch', effect: 'rs1 ≥ rs2（无符号）时相对跳转' },
-  { mnemonic: 'JALR', opcode: 13, major: 5, funct3: 0, form: 'jalr', effect: 'rd ← PC+1；PC ← rs1 + imm' },
-  { mnemonic: 'JAL', opcode: 14, major: 6, funct3: 0, form: 'jump', effect: 'rd ← PC+1；PC ← PC + 偏移' },
-  { mnemonic: 'OUT', opcode: 15, major: 7, funct3: 0, form: 'out', effect: 'Out ← rs1' },
-  { mnemonic: 'HLT', opcode: 16, major: 7, funct3: 1, form: 'fixed', effect: '停机' },
+  { mnemonic: 'ADD', opcode: 0, major: 0, funct3: 0, form: 'rrr', encoding: '000·000 [5]=0', effect: 'rd ← rs1 + rs2（mod 256）' },
+  { mnemonic: 'SUB', opcode: 1, major: 0, funct3: 0, form: 'rrr', encoding: '000·000 [5]=1', effect: 'rd ← rs1 - rs2（mod 256）' },
+  { mnemonic: 'XOR', opcode: 2, major: 0, funct3: 4, form: 'rrr', encoding: '000·100', effect: 'rd ← rs1 按位异或 rs2' },
+  { mnemonic: 'OR', opcode: 3, major: 0, funct3: 6, form: 'rrr', encoding: '000·110', effect: 'rd ← rs1 按位或 rs2' },
+  { mnemonic: 'AND', opcode: 4, major: 0, funct3: 7, form: 'rrr', encoding: '000·111', effect: 'rd ← rs1 按位与 rs2' },
+  { mnemonic: 'NOT', opcode: 5, major: 0, funct3: 5, form: 'rr', encoding: '000·101', effect: 'rd ← rs1 按位取反' },
+  { mnemonic: 'ADDI', opcode: 6, major: 1, funct3: 0, form: 'rri', encoding: '001 [8]=0', effect: 'rd ← rs1 + 立即数（mod 256）' },
+  { mnemonic: 'LB', opcode: 7, major: 2, funct3: 0, form: 'load', encoding: '010 [8]=0', effect: 'rd ← RAM[(rs1 + imm) mod 256]' },
+  { mnemonic: 'SB', opcode: 8, major: 3, funct3: 0, form: 'store', encoding: '011 [8]=0', effect: 'RAM[(rs1 + imm) mod 256] ← rs2' },
+  { mnemonic: 'BEQ', opcode: 9, major: 4, funct3: 0, form: 'branch', encoding: '100·000', effect: 'rs1 = rs2 时相对跳转' },
+  { mnemonic: 'BNE', opcode: 10, major: 4, funct3: 1, form: 'branch', encoding: '100·001', effect: 'rs1 ≠ rs2 时相对跳转' },
+  { mnemonic: 'BLTU', opcode: 11, major: 4, funct3: 6, form: 'branch', encoding: '100·110', effect: 'rs1 < rs2（无符号）时相对跳转' },
+  { mnemonic: 'BGEU', opcode: 12, major: 4, funct3: 7, form: 'branch', encoding: '100·111', effect: 'rs1 ≥ rs2（无符号）时相对跳转' },
+  { mnemonic: 'JALR', opcode: 13, major: 5, funct3: 0, form: 'jalr', encoding: '101 [8]=0', effect: 'rd ← PC+1；PC ← rs1 + imm' },
+  { mnemonic: 'JAL', opcode: 14, major: 6, funct3: 0, form: 'jump', encoding: '110 [2:0]=0', effect: 'rd ← PC+1；PC ← PC + 偏移' },
+  { mnemonic: 'OUT', opcode: 15, major: 7, funct3: 0, form: 'out', encoding: '111·000 其余=0', effect: 'Out ← rs1' },
+  { mnemonic: 'HLT', opcode: 16, major: 7, funct3: 1, form: 'fixed', encoding: '111·001 其余=0', effect: '停机' },
 ];
 
 // 自检：opcode 字段必须等于行索引（encode/decode 的往返键），助记符互不重复。

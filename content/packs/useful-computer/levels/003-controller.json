@@ -3,8 +3,8 @@
   "title": "minirv 控制器",
   "caption": "17 条指令的译码中枢",
   "chapter": 8,
-  "goal": "先按 §4 验合法：OP 的 funct3 只认 000/100/101/110/111 且 [1:0]/[4] 保留、[5] 多数保留、NOT 要求 rs2=00；立即数类 [8]=0；分支 funct3 只认 000/001/110/111；JAL 的 [2:0]=0；SYSTEM 只认 OUT/HLT 两个整字。合法指令在 Phase=2 输出控制信号，四条分支的比较由 Z/Borrow 组合馈入；非法只亮 Invalid。",
-  "formula": "控制信号=Valid∧(Phase=2)∧指令译码（17 条）；ALUOp：bit0=减/异或/取反/分支，bit1=与/异或，bit2=或/取反",
+  "goal": "控制器是 CPU 的调度中心：读入 16 位指令字，先验明正身——主操作码 [15:13] 选出八大类，再由 funct3 [8:6] 与保留位确定具体指令，完整编码对照“查看指令规范”；然后把合法指令翻译成写寄存器、ALU 运算、访存、跳转、输出、停机等控制信号，只在执行相位（Phase=2）发送。非法指令一律不干活，只亮 Invalid。四条条件分支不自己比较：比较结果已由 Z（相等为 1）和 Borrow（小于为 1）两根线送进来。",
+  "formula": "控制信号 = 合法 ∧ (Phase=2) ∧ 按指令译码；非法 → 只亮 Invalid",
   "inputs": [
     [
       "Instruction",
@@ -79,9 +79,9 @@
     "ROM"
   ],
   "hints": [
-    "合法判定是一大坨与或式：主操作码选大类，OP 类内再看 funct3、[5] 与 rs2；立即数类的 [8] 必须为 0；分支 funct3 只认 000/001/110/111；JAL 的 [2:0] 全零；SYSTEM 只认 OUT 与 HLT 两个整字。",
-    "全部控制信号用 Phase=2 且合法门控（Invalid=¬Valid 除外）：BEQ 看 Z、BNE 看 ¬Z、BLTU 看 Borrow、BGEU 看 ¬Borrow；JALR/JAL 总是跳。",
-    "ALUOp 是 4 位：bit0=SUB/XOR/NOT/四条分支，bit1=AND/XOR，bit2=OR/NOT；RegWrite 覆盖六条 OP 运算与 ADDI/LB/JALR/JAL，Link 与 Jump 各自覆盖 JAL/JALR。"
+    "合法判定按八大类对照“指令规范”的编码列：000 运算类 funct3 只认 000/100/101/110/111，其中加与减共用 000、靠 [5] 区分（0 加 1 减），其余运算 [5] 必须为 0；[4] 与 [1:0] 恒为 0，取反 NOT 还要求 rs2 槽 [3:2] 为 00。001/010/011/101 四类带立即数的指令 [8] 恒为 0。100 分支类 funct3 只认 000/001/110/111。110 的 [2:0] 恒为 0。111 系统类只有 OUT 与 HLT 两个完整字。不满足的编码一律非法。",
+    "Invalid 与其他输出相反：只看编码、不看 Phase，非法就常亮；其余 9 路信号都门控 合法 ∧ (Phase=2)，取指、译码相位不发。四条分支跳不跳——BEQ 要 Z=1，BNE 要 Z=0，BLTU 要 Borrow=1，BGEU 要 Borrow=0（不小于），满足才 Jump=1；JAL 与 JALR 无条件跳。",
+    "其余映射：RegWrite=六条运算+ADDI/LB/JALR/JAL（凡要写回结果的）；ImmSel=ADDI/LB/SB/JALR（第二操作数换成立即数）；MemRead=LB，MemWrite=SB，OutWrite=OUT，Halt=HLT；Link=JAL/JALR（写回返回地址）。ALUOp 的三位就是六运算 ALU 的 Op 编码：bit0=减/异或/取反/分支比较，bit1=与/异或，bit2=或/取反。"
   ],
   "rewardName": "MiniController",
   "combinational": {
@@ -99,6 +99,7 @@
     },
     "cases": {
       "generator": "useful-computer/controllerm-cases"
-    }
+    },
+    "machine": "minirv-925"
   }
 }

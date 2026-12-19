@@ -42,6 +42,23 @@ describe('minirv instruction set', () => {
     expect(minirvIsa.instructions.map(row => row.mnemonic)).toEqual(minirvInstructions);
   });
 
+  it('carries controller-facing encoding strings for the instruction spec table', () => {
+    // 指令规范弹窗的「编码」列：主操作码·funct3 与保留位约束，玩家对照它判非法（§4 合法集）。
+    expect(minirvIsa.instructions.map(row => row.encoding)).toEqual([
+      '000·000 [5]=0', '000·000 [5]=1', '000·100', '000·110', '000·111', '000·101',
+      '001 [8]=0', '010 [8]=0', '011 [8]=0', '100·000', '100·001', '100·110', '100·111',
+      '101 [8]=0', '110 [2:0]=0', '111·000 其余=0', '111·001 其余=0',
+    ]);
+    // 位段不许可手抄走样：编码列的主操作码/funct3 必须与 encode 的真实位形一致。
+    for (const row of minirvIsa.instructions) {
+      const [bits] = row.encoding!.split(' ');
+      const [major, funct3] = bits!.split('·');
+      const word = minirvIsa.encode(row.opcode, 0, 0);
+      expect((word >>> 13) & 7).toBe(Number.parseInt(major!, 2));
+      if (funct3 !== undefined) expect((word >>> 6) & 7).toBe(Number.parseInt(funct3, 2));
+    }
+  });
+
   it.each([
     ['ADDI x2, x0, 15', 0x300F],   // 黄金字：li x2, 15
     ['ADDI x0, x0, 0', 0x2000],    // NOP 惯用形式

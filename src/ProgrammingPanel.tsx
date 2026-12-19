@@ -29,6 +29,8 @@ export function ProgrammingPanel({ levelId, node, simulation, result, busy, play
 }) {
   // 汇编与反汇编都按当前机器的 ISA/指令子集进行；machineKey 由 App 从草稿电路识别得出。
   const machine = machineKey ? machineByKey(machineKey) : undefined;
+  // 帮助示例按机器的 ISA 区分：手写 ISA（minirv）用寄存器写法与无标志位口径，v1 保持原文案。
+  const minirv = machine?.isa !== undefined;
   const savedSource = sourceOf(node, machine);
   const [source, setSource] = useState(savedSource);
   const [memoryPage, setMemoryPage] = useState(15);
@@ -69,7 +71,7 @@ export function ProgrammingPanel({ levelId, node, simulation, result, busy, play
     <p className="programming-input-summary" data-testid="program-input-summary">{Object.keys(currentCase.memory).length ? Object.entries(currentCase.memory).map(([address, value]) => `RAM[${address}]=${value}`).join(' · ') : '本关不需要输入数据'} · 预算 {currentCase.maxCycles} 周期 · 重启用例会重新载入输入</p>
     {!machineVisible && <div className="assembly-columns">
       <section className="assembly-source"><div className="assembly-section-heading"><label htmlFor="assembly-source">汇编源代码</label><span>{dirty ? '有修改，应用后运行' : '已应用'} · {compilation.result?.words.length ?? '—'} / 256 字</span></div>
-        <textarea id="assembly-source" aria-label="汇编源代码" maxLength={32000} spellCheck={false} value={source} onChange={event => { onEditing(); setSource(event.target.value); }} onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); apply(); } }} placeholder={'MOVI A, 42\nOUT\nHLT'} />
+        <textarea id="assembly-source" aria-label="汇编源代码" maxLength={32000} spellCheck={false} value={source} onChange={event => { onEditing(); setSource(event.target.value); }} onKeyDown={event => { if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); apply(); } }} placeholder={minirv ? 'ADDI x1, x0, 42\nOUT x1\nHLT' : 'MOVI A, 42\nOUT\nHLT'} />
         <div className="assembly-apply"><p className={compilation.error ? 'assembly-error' : 'assembly-valid'} role={compilation.error ? 'alert' : undefined}>{compilation.error || `${listing.length} 条指令 · 应用会重启当前用例`}</p><button className="test-button" aria-label="应用汇编" disabled={busy || !!compilation.error} onClick={apply}><Check size={14} />应用汇编</button></div>
       </section>
       <section className="assembly-listing"><div className="assembly-section-heading"><strong>{dirty ? '汇编预览' : '已应用指令'}</strong><span>点击圆点设断点</span></div><div className="assembly-listing-scroll"><table><thead><tr><th>断点</th><th>地址</th><th>指令字</th><th>源行 / 指令</th></tr></thead><tbody>{listing.map(item => <tr key={item.address} className={!dirty && item.address === pc ? 'current-instruction' : ''} aria-current={!dirty && item.address === pc ? 'step' : undefined}>
@@ -83,7 +85,20 @@ export function ProgrammingPanel({ levelId, node, simulation, result, busy, play
       const row = result?.rows.find(candidate => candidate.scenarioId === item.id);
       return <tr key={item.id} className={row && !row.passed ? 'failed-row' : ''}><td>{item.label}</td><td>{item.expectedOutput.join(' → ')}</td><td>{row ? <><span className={`table-status ${row.passed ? 'pass' : 'fail'}`}>{row.passed ? '通过' : row.program?.reason || '失败'}</span><small>{row.program?.actualOutput.join(' → ') || '尚无输出'} · {row.cycle} 周期</small></> : '待测试'}</td><td><button className="case-observe" aria-label={`观察程序用例 ${item.id}`} disabled={disabled || playing} onClick={() => row ? onReplay(row) : onCase(item.id)}>{row ? '回放' : '载入'}</button></td></tr>;
     })}</tbody></table></div><div className="program-cases-footer"><span>{result ? `${result.rows.filter(row => row.passed).length} / ${cases.length} 通过` : '尚未验证'}{dirty && ' · 测试运行已应用的程序，请先应用修改'}</span>{casePages > 1 && <div className="pagination"><button className="tool-button" aria-label="上一页程序用例" disabled={!shownPage} onClick={() => setCasesPage(page => page - 1)}><ChevronLeft size={14} /></button><span>{shownPage + 1} / {casePages}</span><button className="tool-button" aria-label="下一页程序用例" disabled={shownPage === casePages - 1} onClick={() => setCasesPage(page => page + 1)}><ChevronRight size={14} /></button></div>}</div></section>
-    <details className="assembly-help"><summary>汇编示例与调试说明</summary><pre>{`start:  MOVI A, 42       ; 将十进制立即数 42 写入 A
+    <details className="assembly-help"><summary>汇编示例与调试说明</summary>
+      {minirv
+        ? <><pre>{`start:  ADDI x1, x0, 42     ; 将十进制立即数 42 写入 x1
+        ADDI x2, x0, 0x0D   ; 将十六进制立即数 0x0D 写入 x2
+        ADD  x3, x1, x2     ; x3 ← x1 + x2，结果按 8 bit 回绕
+        SUB  x3, x1, x2     ; x3 ← x1 - x2，结果按 8 bit 回绕
+        LB   x1, 240(x0)    ; x1 ← RAM[240]
+        SB   x3, 241(x0)    ; RAM[241] ← x3
+        BEQ  x1, x2, zero   ; 相等时跳到标签 zero 处执行，否则继续顺序执行
+        JAL  x0, done       ; 无条件跳到标签 done（返回地址写入 x0 即丢弃）
+zero:   OUT  x3             ; 把 x3 写入输出寄存器
+        ADDI x0, x0, 0      ; 空操作：写 x0 被丢弃
+done:   HLT                 ; 停机`}</pre><p>标签以冒号结尾，分号后是注释；数字/地址可写十进制或 0x 十六进制；每个程序最多 256 条指令。x0 恒为零：读出永远是 0、写入被丢弃。没有标志位——分支在指令内部完成比较（相等看差是否为零，大小看借位）。结果按 256 回绕。</p></>
+        : <><pre>{`start:  MOVI A, 42       ; 将十进制立即数 42 写入 A
         MOVI B, 0x0D     ; 将十六进制立即数 0x0D 写入 B
         ADD              ; A ← A + B，结果按 8 bit 回绕
         SUB              ; A ← A - B，结果按 8 bit 回绕
@@ -93,7 +108,8 @@ export function ProgrammingPanel({ levelId, node, simulation, result, busy, play
         JMP 0x0A         ; 无条件跳到 ROM[0x0A] 处执行，也就是标签 done
 zero:   OUT              ; 把 A 写入输出寄存器
         NOP              ; 空操作
-done:   HLT              ; 停机`}</pre><p>标签以冒号结尾，分号后是注释；数字/地址可写十进制或 0x 十六进制；每个程序最多 256 条指令。Z=1 表示最近一次写入 A 的结果为 0，Z=0 表示结果非 0；只有写入 A 的指令更新 Z，其他指令保持原值。结果按 256 回绕。</p><p>断点在取指前停止，继续会跳过当前位置一次。R 复位会清空 RAM；重新载入题目输入请使用“重启用例”。</p></details>
+done:   HLT              ; 停机`}</pre><p>标签以冒号结尾，分号后是注释；数字/地址可写十进制或 0x 十六进制；每个程序最多 256 条指令。Z=1 表示最近一次写入 A 的结果为 0，Z=0 表示结果非 0；只有写入 A 的指令更新 Z，其他指令保持原值。结果按 256 回绕。</p></>}
+      <p>断点在取指前停止，继续会跳过当前位置一次。R 复位会清空 RAM；重新载入题目输入请使用“重启用例”。</p></details>
     {result?.failure?.program && <p className="program-failure-detail" role="alert"><CircleAlert size={15} />{result.failure.scenarioLabel}：{result.failure.program.reason}，已回放到周期{result.failure.cycle}，可继续单步检查。</p>}
   </section>;
 }

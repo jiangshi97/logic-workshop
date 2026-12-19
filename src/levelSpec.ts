@@ -33,6 +33,9 @@ export interface CombinationalSpec {
   truthTable?: TruthTableRow[];
   /** 公开测试集：手写数组或 `"generator"` 引用（src/levelGenerators.ts）；缺省时判题穷举全部输入组合。 */
   cases?: Record<string, number>[] | { generator: string };
+  /** 本关教学所依托的目标计算机（machines.ts 注册表键）：指令参考表等 ISA 展示按它的指令集进行。
+   *  与 sequential.machine/program.machine 形状一致——组合关同样可能围绕指令编码出题（如控制器）。 */
+  machine?: string;
 }
 export interface ScenarioSpec {
   /** 缺省自动生成 level-N-scenario-K。 */
@@ -167,6 +170,8 @@ function validateCombinational(id: number, section: unknown, inputPorts: Port[],
     });
   }
   if (spec.cases !== undefined) validateCaseSection(id, spec.cases, inputPorts);
+  if (spec.machine !== undefined && (typeof spec.machine !== 'string' || !/^[^\s/]{1,64}$/.test(spec.machine)))
+    fail(id, 'combinational.machine 必须是不含空白与斜杠、1–64 字符的注册表键。');
   return spec;
 }
 
@@ -387,7 +392,7 @@ export function compileLevelSpec(input: unknown, context?: CompileContext): Leve
     inputs: inputPorts.map(p => p.id), inputPorts, outputPorts, allowed,
     hints: [...spec.hints], rewardName: spec.rewardName,
     ...(spec.defaultProgram ? { defaultProgram: [...spec.defaultProgram] } : {}),
-    ...((spec.program?.machine ?? spec.sequential?.machine) ? { machine: spec.program?.machine ?? spec.sequential?.machine } : {}),
+    ...((spec.program?.machine ?? spec.sequential?.machine ?? spec.combinational?.machine) ? { machine: spec.program?.machine ?? spec.sequential?.machine ?? spec.combinational?.machine } : {}),
     ...(scenarios?.some(scenario => scenario.program !== undefined) ? { programRom: true } : {}),
     ...(spec.hooks && Object.keys(spec.hooks).length ? { hooks: { ...spec.hooks } } : {}),
     expectedOutputs,

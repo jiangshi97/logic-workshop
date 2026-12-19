@@ -42,6 +42,10 @@ export interface IsaInstruction {
   readonly form: OperandForm;
   /** 一句话说明，供指令参考表展示。 */
   readonly effect: string;
+  /** 编码展示文案（手写 ISA 专用）：指令字中固定位段与保留位约束的紧凑写法
+   *  （如 minirv 的「主操作码·funct3」）。缺省（createFieldIsa 的三段式 ISA）
+   *  指令参考表直接展示 opcode 字段本身。 */
+  readonly encoding?: string;
 }
 
 export interface DecodedInstruction {

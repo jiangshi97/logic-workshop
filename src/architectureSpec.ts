@@ -15,23 +15,25 @@ function operandDoc(isa: Isa): Record<OperandForm, { param: string; immediate: s
     'register-imm': { param: isa.registers.map((r, i) => `${i}=${r}`).join('，'), immediate: '8 位立即数' },
     'byte': { param: '必须为 0', immediate: '8 位地址' },
     'target': { param: '必须为 0', immediate: '8 位地址' },
-    'rrr': { param: 'F1 = rd（写目标），F2 = rs1', immediate: '低位 [3:2] = rs2' },
-    'rr': { param: 'F1 = rd（写目标），F2 = rs1', immediate: 'rs2 必须为 00' },
-    'rri': { param: 'F1 = rd（写目标），F2 = rs1', immediate: '8 位立即数（0–255）' },
-    'load': { param: 'F1 = rd（写目标），F2 = rs1（基址）', immediate: '8 位偏移，地址 = (rs1+imm) mod 256' },
-    'store': { param: 'F1 = rs2（存入的数据），F2 = rs1（基址）', immediate: '8 位偏移，地址 = (rs1+imm) mod 256' },
-    'branch': { param: 'F1 = rs2，F2 = rs1（比较的两寄存器）', immediate: '6 位有符号相对偏移（±32）' },
-    'jump': { param: 'F1 = rd（保存返回地址）', immediate: '8 位有符号相对偏移（±128）' },
-    'jalr': { param: 'F1 = rd（保存返回地址），F2 = rs1（基址）', immediate: '8 位偏移，PC ← rs1+imm' },
-    'out': { param: 'F2 = rs1（输出源）', immediate: '其余位必须为 0' },
+    'rrr': { param: 'F1 = rd（写目标），F2 = rs1', immediate: '[3:2] = rs2；[4] 与 [1:0] 恒为 0，[5] 仅加减用作选择' },
+    'rr': { param: 'F1 = rd（写目标），F2 = rs1', immediate: '[5:0] 恒为 0（rs2 固定 00）' },
+    'rri': { param: 'F1 = rd（写目标），F2 = rs1', immediate: 'imm8 = [7:0]；[8] 恒为 0' },
+    'load': { param: 'F1 = rd（写目标），F2 = rs1（基址）', immediate: 'imm8 = [7:0]；[8] 恒为 0' },
+    'store': { param: 'F1 = rs2（存入的数据），F2 = rs1（基址）', immediate: 'imm8 = [7:0]；[8] 恒为 0' },
+    'branch': { param: 'F1 = rs2，F2 = rs1（比较的两寄存器）', immediate: 'off6 = [5:0]，有符号相对偏移' },
+    'jump': { param: 'F1 = rd（保存返回地址）', immediate: 'off8 = [10:3]，有符号；[2:0] 恒为 0' },
+    'jalr': { param: 'F1 = rd（保存返回地址），F2 = rs1（基址）', immediate: 'imm8 = [7:0]；[8] 恒为 0' },
+    'out': { param: 'F1 恒为 0；F2 = rs1（输出源）', immediate: '低位 [5:0] 恒为 0' },
   };
 }
 
-/** 按指令集生成指令参考表行（App 指令规范弹窗展示用）；缺省 v1。 */
+/** 按指令集生成指令参考表行（App 指令规范弹窗展示用）；缺省 v1。
+ *  code 列是编码：三段式 ISA 直接展示 opcode 位段，手写 ISA 展示指令的 encoding 文案。 */
 export function instructionRows(isa: Isa = computerIsa) {
   const doc = operandDoc(isa);
   return isa.instructions.map(instruction => ({
     opcode: instruction.opcode,
+    code: instruction.encoding ?? String(instruction.opcode),
     name: instruction.mnemonic,
     param: doc[instruction.form].param,
     immediate: doc[instruction.form].immediate,
@@ -45,8 +47,8 @@ export const instructionSet = instructionRows();
  *  v1 保持原文（Opcode 列即指令字高 4 位）；minirv 的 opcode 字段是行索引而非位段，首列改标「编号」。 */
 export function instructionSpecNotes(isa: Isa = computerIsa): { codeHeader: string; layout: string; notes: string } {
   if (isa.key === 'isa-minirv') return {
-    codeHeader: '编号',
-    layout: `每条指令为 ${isa.wordBits} bit：**主操作码[15:13]** · **F1[12:11]** · **F2[10:9]** · **funct3[8:6]** · **低位[5:0]**。八个主操作码全部有主，非法编码由 funct3 越界与保留位承载；F1/F2 的含义随格式变化（寄存器编号 rd/rs1/rs2，或并入跳转偏移）。`,
+    codeHeader: '编码',
+    layout: `每条指令为 ${isa.wordBits} bit：**主操作码[15:13]** · **F1[12:11]** · **F2[10:9]** · **funct3[8:6]** · **低位[5:0]**。**编码**列给出每条指令的固定位段与保留位约束——不满足的编码一律非法；F1/F2 的含义随格式变化（寄存器编号 rd/rs1/rs2，或并入跳转偏移）。`,
     notes: 'x0 恒为零：读恒得 0、写被丢弃。没有标志位——分支的比较在指令内组合完成（相等看差为零，大小看借位）。一切运算 mod 256；分支/跳转目标一律是相对本条地址的有符号偏移。控制器只在 Phase=2 执行有效指令。ROM 编辑器中的指令字使用四位十六进制表示。',
   };
   return {

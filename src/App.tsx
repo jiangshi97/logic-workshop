@@ -82,9 +82,10 @@ function Workshop() {
     [programming, circuit, machineOptions]);
   // 当前机器的 ISA：编程面板/机器观察的汇编、反汇编与指令展示都按它进行（未声明 isa 的机器即 v1）。
   const activeIsa = useMemo(() => resolveIsa(machineByKey(activeMachineKey || undefined)), [activeMachineKey]);
-  // 时序建造关经 sequential.machine 声明教学所依托的机器时，指令参考表与 ROM 汇编展示按该机 ISA 进行。
+  // 建造关经 sequential.machine / combinational.machine 声明教学所依托的机器时，
+  // 指令参考表与 ROM 汇编展示按该机 ISA 进行（组合控制器关同样要对照指令编码）。
   const levelIsa = useMemo(
-    () => programming ? activeIsa : level.mode === 'sequential' && level.machine ? resolveIsa(machineByKey(level.machine)) : activeIsa,
+    () => programming ? activeIsa : level.machine ? resolveIsa(machineByKey(level.machine)) : activeIsa,
     [programming, activeIsa, level]);
   // 指令规范弹窗的表头/布局/脚注（v1 原文；minirv 版按其主操作码·funct3 布局书写）。
   const specNotes = useMemo(() => instructionSpecNotes(levelIsa), [levelIsa]);
@@ -880,7 +881,7 @@ function Workshop() {
               {architecture && level.mode === 'sequential' && <ArchitecturePanel simulation={simulation} program={circuit.nodes.find(n => n.id === 'program' && n.type === 'ROM')} disabled={!!busy} isa={levelIsa} onEdit={() => { setPlaying(false); setProgramId('program'); }} />}
               {programming && <ArchitecturePanel simulation={simulation} disabled={!!busy} isa={activeIsa} onEdit={() => {}} />}
               <div className="goal-section"><h3>目标</h3><p>{level.goal}</p><div className="formula">{level.formula}</div>
-                {architecture && level.mode === 'sequential' && current >= 37 && <button className="secondary-button instruction-spec-button" onClick={() => setInstructionSpecOpen(true)}><BookOpen size={14} />查看指令规范</button>}
+                {architecture && ((level.mode === 'sequential' && current >= 37) || level.machine !== undefined) && <button className="secondary-button instruction-spec-button" onClick={() => setInstructionSpecOpen(true)}><BookOpen size={14} />查看指令规范</button>}
               </div>
               {temporal && <div className="timing-help"><Clock3 size={15} /><p>改变输入不会推进时钟。单步周期让全部 DFF 同时采样旧值，再更新输出。清零状态只重启试验；复位输入 R 需要在时钟沿生效。</p></div>}
               <div className="interface-section"><h3>接口</h3>{level.inputPorts.map(p => <div key={p.id}><span>输入</span><strong>{p.label}</strong><small>{p.bits} bit</small></div>)}{level.outputPorts.map(p => <div key={p.id}><span>输出</span><strong>{p.label}</strong><small>{p.bits} bit</small></div>)}</div>
@@ -948,7 +949,7 @@ function Workshop() {
     {instructionSpecOpen && <div className="modal-backdrop" onClick={() => setInstructionSpecOpen(false)}><section className="instruction-dialog" role="dialog" aria-modal="true" aria-labelledby="instruction-spec-title" onClick={e => e.stopPropagation()}>
       <header><h2 id="instruction-spec-title">指令规范</h2><ToolButton label="关闭指令规范" onClick={() => setInstructionSpecOpen(false)}><X size={18} /></ToolButton></header>
       <div className="instruction-dialog-body"><p>{specNotes.layout.split(/(\*\*[^*]+\*\*)/).map((part, index) => part.startsWith('**') && part.endsWith('**') ? <strong key={index}>{part.slice(2, -2)}</strong> : part)}</p>
-        <table><thead><tr><th>{specNotes.codeHeader}</th><th>Name</th><th>Param</th><th>Imm</th><th>Effect</th></tr></thead><tbody>{instructionRows(levelIsa).map(instruction => <tr key={instruction.opcode}><td>{instruction.opcode}</td><td><strong>{instruction.name}</strong></td><td>{instruction.param}</td><td>{instruction.immediate}</td><td>{instruction.effect}</td></tr>)}</tbody></table>
+        <table><thead><tr><th>{specNotes.codeHeader}</th><th>Name</th><th>Param</th><th>Imm</th><th>Effect</th></tr></thead><tbody>{instructionRows(levelIsa).map(instruction => <tr key={instruction.opcode}><td>{instruction.code}</td><td><strong>{instruction.name}</strong></td><td>{instruction.param}</td><td>{instruction.immediate}</td><td>{instruction.effect}</td></tr>)}</tbody></table>
         <p className="instruction-spec-note">{specNotes.notes}</p>
       </div>
     </section></div>}

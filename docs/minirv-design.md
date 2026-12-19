@@ -213,11 +213,14 @@ XOR x1, x1, x2   ; 至此 x1、x2 互换
      ±128 偏移边界、JALR 目标与链接值、x0 写丢弃、§4 十五种非法探针（停机+故障无副作用）、
      §6 三例与 OUT 事件接口。
 2. **第八章关卡（`levels/002`–`011` → 全局 922–931，共 11 关）**：922 寄存器堆（时序）→
-   923 控制器（组合，expect 公式按 §4+§5 直书）→ 924 数据通路（时序）→ 925 整机
+   923 控制器（组合，expect 公式按 §4+§5 直书；目标/提示文案改写为「调度中心」叙事并经
+   `combinational.machine` 绑定 minirv 机开放「查看指令规范」对照）→ 924 数据通路（时序）→ 925 整机
    （defaultProgram = 自减循环）→ 926–931 六个编程关（两数相加/倒计时/三路比较/位掩码/
    子程序调用/XOR 交换，覆盖全部 17 条助记符，参考源在 minirv 机上端到端判题通过）。
    判题期望全部来自 `generators.ts` 的纯 TS oracle（`executeMinirv`/`computermOracle`），
    与门级电路互为对拍（`tests/pack-reference.test.ts`）。泛化基建（sequential.machine、
    programRom 数据驱动、38/44 去硬编码、ISA 感知面板与 runner）已随本轮全部复活。
 3. ArchitecturePanel 信号名数组扩展（x1–x3 展示）、README/code-guide/level-authoring
-   （+html）/level-api README 已同步。
+   （+html）/level-api README 已同步。指令规范弹窗为手写 ISA 增加编码列（`IsaInstruction.encoding`：
+   minirv 17 行标注主操作码·funct3 与保留位约束，即 §4 合法集的玩家侧对照表）；minirv 编程关的
+   汇编帮助示例与占位符按 ISA 区分（不再显示 v1 的 A/Z 口径）。
