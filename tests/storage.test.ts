@@ -74,11 +74,14 @@ it('does not trust a forged pass record', () => {
   expect(parseWorkspace(JSON.stringify(state)).currentLevel).toBe(1);
 });
 
-it('rejects broken files before changing existing drafts', () => {
+it('rejects structurally broken files but drops individual stale drafts', () => {
   expect(() => parseWorkspace('{')).toThrow();
   const state = createWorkspace();
   state.circuits[1].nodes.pop();
-  expect(() => parseWorkspace(JSON.stringify(state))).toThrow(/端口/);
+  const restored = parseWorkspace(JSON.stringify(state));
+  // 缺固定端口的过期草稿只丢弃自身，回落目录合成；整档照常载入（宽容解析）。
+  expect(restored.circuits[1]).toEqual(createWorkspace().circuits[1]);
+  expect(restored.dropped?.drafts).toEqual([1]);
 });
 
 it('keeps a valid pass proof independent of subsequent edits', () => {
@@ -167,7 +170,7 @@ it('round-trips one-shot hook trigger records and filters junk events', () => {
   expect(parseWorkspace(junk, { verifyProofs: false }).firedHooks).toEqual({ 45: ['onFirstFail'] });
 });
 
-it('round-trips per-node authoring notes and rejects invalid ones', () => {
+it('round-trips per-node authoring notes and drops invalid ones with the draft', () => {
   const state = createWorkspace();
   const withNote = state.circuits[1].nodes.map(node => node.id === 'A' ? { ...node, note: '被加数：来自开关的上一位操作数' } : node);
   state.circuits[1] = { ...state.circuits[1], nodes: withNote };
@@ -176,7 +179,9 @@ it('round-trips per-node authoring notes and rejects invalid ones', () => {
   expect(restored.circuits[1].nodes.find(node => node.id !== 'A')?.note).toBeUndefined();
   const junk = JSON.stringify({ ...state, circuits: { ...state.circuits,
     1: { ...state.circuits[1], nodes: state.circuits[1].nodes.map(node => node.id === 'A' ? { ...node, note: 'x'.repeat(201) } : node) } } });
-  expect(() => parseWorkspace(junk, { verifyProofs: false })).toThrow(/注释/);
+  const dropped = parseWorkspace(junk, { verifyProofs: false });
+  expect(dropped.dropped?.drafts).toEqual([1]);
+  expect(dropped.circuits[1].nodes.every(node => node.note === undefined)).toBe(true);
 });
 
 it('round-trips per-level pack state and drops junk or oversized entries', () => {

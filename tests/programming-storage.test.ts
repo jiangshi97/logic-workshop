@@ -67,10 +67,12 @@ it('synthesizes missing drafts and rebuilds canonical dependencies from code', (
   expect(repaired.circuits[45].wires.length).toBeGreaterThan(0);
 });
 
-it('rejects altered CPU wiring while tampered canonical definitions are replaced from code', () => {
+it('drops altered CPU wiring while tampered canonical definitions are replaced from code', () => {
   const raw = rawWorkspace();
   raw.circuits[45].wires.pop();
-  expect(() => parseWorkspace(JSON.stringify(raw))).toThrow(/固定|机器|CPU/);
+  const altered = parseWorkspace(JSON.stringify(raw));
+  expect(altered.circuits[45]).toEqual(rawWorkspace().circuits[45]);
+  expect(altered.dropped?.drafts).toEqual([45]);
   const dependency = rawWorkspace();
   const definition = Object.values(dependency.library).find((d: any) => d.graph.nodes.some((n: any) => n.type === 'CONST')) as any;
   const key = `${definition.id}@${definition.version}`;
@@ -108,13 +110,17 @@ it('round-trips assembly source while excluding all debugger and runtime fields'
   expect(exported.circuits[38].nodes.find((n: any) => n.type === 'ROM')).not.toHaveProperty('runtimeValue');
 });
 
-it.each(['MOVI A, 43\nOUT\nHLT', 'UNKNOWN', 42, ' '.repeat(32001)])('rejects invalid, mismatched or oversized assembly source', source => {
+it.each(['MOVI A, 43\nOUT\nHLT', 'UNKNOWN', 42, ' '.repeat(32001)])('drops drafts carrying invalid, mismatched or oversized assembly source', source => {
   const raw = rawWorkspace(), rom = raw.circuits[38].nodes.find((n: any) => n.type === 'ROM');
   rom.words = [0x102a, 0x8000, 0x9000]; rom.programSource = source;
-  expect(() => parseWorkspace(JSON.stringify(raw))).toThrow(/源|汇编|程序|行/);
+  const restored = parseWorkspace(JSON.stringify(raw), { verifyProofs: false });
+  expect(restored.dropped?.drafts).toEqual([38]);
+  expect(restored.circuits[38]).toEqual(rawWorkspace().circuits[38]);
 });
 
-it('rejects assembly source on a non-ROM node', () => {
+it('drops drafts carrying assembly source on a non-ROM node', () => {
   const raw = rawWorkspace(); raw.circuits[1].nodes[0].programSource = '';
-  expect(() => parseWorkspace(JSON.stringify(raw))).toThrow(/ROM/);
+  const restored = parseWorkspace(JSON.stringify(raw), { verifyProofs: false });
+  expect(restored.dropped?.drafts).toEqual([1]);
+  expect(restored.circuits[1]).toEqual(rawWorkspace().circuits[1]);
 });

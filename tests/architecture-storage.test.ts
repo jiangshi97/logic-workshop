@@ -103,18 +103,22 @@ it.each([[], Array(256).fill(65535)].map(words => ({ words })))('accepts a ROM p
   expect(parseWorkspace(JSON.stringify(workspace)).library['rom-bank@1'].graph.nodes[1].words).toEqual(words);
 });
 
-it.each([[-1], [65536], [1.5], ['1'], Array(257).fill(0), null, {}].map(words => ({ words })))('rejects malformed or oversized ROM words', ({ words }) => {
+it.each([[-1], [65536], [1.5], ['1'], Array(257).fill(0), null, {}].map(words => ({ words })))('drops player components with malformed or oversized ROM words', ({ words }) => {
   const workspace = createWorkspace(), definition = romDefinition();
   workspace.library = { ...workspace.library, 'rom-bank@1': definition };
   const raw = JSON.parse(JSON.stringify(workspace));
   raw.library['rom-bank@1'].graph.nodes[1].words = words;
-  expect(() => parseWorkspace(JSON.stringify(raw))).toThrow(/ROM/);
+  const restored = parseWorkspace(JSON.stringify(raw));
+  expect(restored.library['rom-bank@1']).toBeUndefined();
+  expect(restored.dropped?.components).toEqual(['rom-bank@1']);
 });
 
-it('rejects words on non-ROM nodes instead of importing hidden program data', () => {
+it('drops drafts with words on non-ROM nodes instead of importing hidden program data', () => {
   const raw = JSON.parse(JSON.stringify(createWorkspace()));
   raw.circuits[1].nodes[0].words = [123];
-  expect(() => parseWorkspace(JSON.stringify(raw))).toThrow(/ROM/);
+  const restored = parseWorkspace(JSON.stringify(raw));
+  expect(restored.dropped?.drafts).toEqual([1]);
+  expect(restored.circuits[1]).toEqual(createWorkspace().circuits[1]);
 });
 
 it('saves graph structure without node runtime fields or programs on non-ROM nodes', () => {
@@ -132,23 +136,28 @@ it('saves graph structure without node runtime fields or programs on non-ROM nod
   expect(Object.keys(restored.circuits)).toEqual([]);
 });
 
-it.each([8, 4, 1])('rejects a ROM stored at %i bits', bits => {
+it.each([8, 4, 1])('drops a player component whose ROM is stored at %i bits', bits => {
   const workspace = createWorkspace(), definition = romDefinition();
   definition.graph.nodes[1].bits = bits;
   workspace.library = { ...workspace.library, 'rom-bank@1': definition };
-  expect(() => parseWorkspace(JSON.stringify(workspace))).toThrow(/位宽/);
+  const restored = parseWorkspace(JSON.stringify(workspace));
+  expect(restored.library['rom-bank@1']).toBeUndefined();
+  expect(restored.dropped?.components).toEqual(['rom-bank@1']);
 });
 
-it('rejects a sixteen-bit program wired into an eight-bit output', () => {
+it('drops a player component wiring a sixteen-bit program into an eight-bit output', () => {
   const workspace = createWorkspace(), definition = romDefinition();
   definition.outputs[0].bits = 8;
   definition.graph.nodes[2].bits = 8;
   workspace.library = { ...workspace.library, 'rom-bank@1': definition };
-  expect(() => parseWorkspace(JSON.stringify(workspace))).toThrow(/位宽/);
+  const restored = parseWorkspace(JSON.stringify(workspace));
+  expect(restored.library['rom-bank@1']).toBeUndefined();
+  expect(restored.dropped?.components).toEqual(['rom-bank@1']);
 });
 
-it('rejects RAM stored with a sixteen-bit data width', () => {
+it('drops drafts storing RAM with a sixteen-bit data width', () => {
   const raw = JSON.parse(JSON.stringify(createWorkspace()));
   raw.circuits[1].nodes.push({ id: 'memory', label: 'RAM', type: 'RAM', bits: 16, position: { x: 200, y: 0 } });
-  expect(() => parseWorkspace(JSON.stringify(raw))).toThrow(/位宽/);
+  const restored = parseWorkspace(JSON.stringify(raw));
+  expect(restored.dropped?.drafts).toEqual([1]);
 });

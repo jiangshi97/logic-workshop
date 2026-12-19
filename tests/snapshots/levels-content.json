@@ -17314,6 +17314,65 @@
    "kind": "combinational",
    "samples": 13683,
    "digest": "4409ca70820c4c06"
+  },
+  "922": {
+   "kind": "sequential",
+   "scenarios": 4,
+   "steps": 26,
+   "digest": "1d87813d8cdd923d"
+  },
+  "923": {
+   "kind": "combinational",
+   "samples": 2512,
+   "digest": "49dc16364f22da39"
+  },
+  "924": {
+   "kind": "sequential",
+   "scenarios": 14,
+   "steps": 256,
+   "digest": "68c7fb0dcdfcc4a1"
+  },
+  "925": {
+   "kind": "sequential",
+   "scenarios": 7,
+   "steps": 477,
+   "digest": "d8510a06f70ad829"
+  },
+  "926": {
+   "kind": "program",
+   "cases": 9,
+   "digest": "505c6fd4850eecbd",
+   "referenceSourceChars": 81
+  },
+  "927": {
+   "kind": "program",
+   "cases": 7,
+   "digest": "13126a6da13f6735",
+   "referenceSourceChars": 115
+  },
+  "928": {
+   "kind": "program",
+   "cases": 9,
+   "digest": "bad7d45ee89ee08e",
+   "referenceSourceChars": 304
+  },
+  "929": {
+   "kind": "program",
+   "cases": 9,
+   "digest": "67e61bfb20f2f721",
+   "referenceSourceChars": 166
+  },
+  "930": {
+   "kind": "program",
+   "cases": 9,
+   "digest": "54bf0fd7ed06fbfc",
+   "referenceSourceChars": 115
+  },
+  "931": {
+   "kind": "program",
+   "cases": 8,
+   "digest": "695467a3fff7b00d",
+   "referenceSourceChars": 177
   }
  },
  "meta": [
@@ -17733,6 +17792,79 @@
    "chapter": 8,
    "allowedCount": 12,
    "rewardName": "ALU8"
+  },
+  {
+   "id": 922,
+   "title": "四寄存器堆",
+   "chapter": 8,
+   "mode": "sequential",
+   "allowedCount": 10,
+   "rewardName": "RegisterFile"
+  },
+  {
+   "id": 923,
+   "title": "minirv 控制器",
+   "chapter": 8,
+   "allowedCount": 11,
+   "rewardName": "MiniController"
+  },
+  {
+   "id": 924,
+   "title": "minirv 数据通路",
+   "chapter": 8,
+   "mode": "sequential",
+   "allowedCount": 12,
+   "rewardName": "MiniDatapath"
+  },
+  {
+   "id": 925,
+   "title": "minirv 计算机",
+   "chapter": 8,
+   "mode": "sequential",
+   "allowedCount": 12,
+   "rewardName": "MinirvComputer"
+  },
+  {
+   "id": 926,
+   "title": "两数相加",
+   "chapter": 8,
+   "mode": "program",
+   "allowedCount": 12
+  },
+  {
+   "id": 927,
+   "title": "倒计时循环",
+   "chapter": 8,
+   "mode": "program",
+   "allowedCount": 12
+  },
+  {
+   "id": 928,
+   "title": "三路比较",
+   "chapter": 8,
+   "mode": "program",
+   "allowedCount": 12
+  },
+  {
+   "id": 929,
+   "title": "位掩码",
+   "chapter": 8,
+   "mode": "program",
+   "allowedCount": 12
+  },
+  {
+   "id": 930,
+   "title": "子程序调用",
+   "chapter": 8,
+   "mode": "program",
+   "allowedCount": 12
+  },
+  {
+   "id": 931,
+   "title": "内存交换",
+   "chapter": 8,
+   "mode": "program",
+   "allowedCount": 12
   }
  ]
 }

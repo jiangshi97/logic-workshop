@@ -5,7 +5,7 @@ import { isOnceLevelEvent, LEVEL_EVENTS, LEVEL_HOOK_KEYS, RECURRING_LEVEL_EVENTS
 import { compileCatalogue } from '../src/levelRegistry';
 import { levelPacks, resolveCaseGenerator, resolveHook, resolveScenarioGenerator, type LevelPack } from '../src/levelPack';
 import { chapters, levels } from '../src/levels';
-import { machines, packMachinesOf, type MachineDescriptor } from '../src/machines';
+import { machines, machineByKey, packMachinesOf, type MachineDescriptor } from '../src/machines';
 import { generatedLevelPacks } from '../src/levelPacks.generated';
 
 const spec = (id: number, extra: Record<string, unknown> = {}) => ({
@@ -71,12 +71,15 @@ describe('the shipped packs and extension resolvers', () => {
     const base = levels.filter(level => level.pack === undefined);
     expect(base.map(level => level.id)).toEqual(Array.from({ length: 56 }, (_, index) => index + 1));
     const shipped = levels.filter(level => level.pack === 'useful-computer');
-    expect(shipped.map(level => level.id)).toEqual([921]); // idBase 920 + 包内 1 号
-    expect(shipped[0].chapter).toBe(8); // 包声明的“指令集扩展”接在基础 7 章之后
+    expect(shipped.map(level => level.id)).toEqual([921, 922, 923, 924, 925, 926, 927, 928, 929, 930, 931]); // idBase 920 + 包内 1–11 号
+    expect(shipped.every(level => level.chapter === 8)).toBe(true); // 包声明的“指令集扩展”接在基础 7 章之后
     expect(shipped[0].hooks).toEqual({ onEnter: 'useful-computer/first-into-uc' });
     expect(shipped[0].cases!()).toHaveLength(13683); // 全 A × 边界 B × Op 0..5 + 3 条非法 Op
+    expect(shipped[5].hooks).toEqual({ onEnter: 'useful-computer/new-machine' }); // 926 介绍 minirv 机器
+    expect(shipped[10].hooks).toEqual({ onFirstClear: 'useful-computer/chapter-done' }); // 931 收官
     expect(chapters).toHaveLength(8); // useful-computer 追加 1 章
-    expect(machines.map(machine => machine.key)).toEqual(['computer-44']);
+    expect(machines.map(machine => machine.key)).toEqual(['computer-44', 'minirv-925']);
+    expect(machineByKey('minirv-925').isa!.key).toBe('isa-minirv');
   });
 
   it('splits hook events into persisted one-shot keys and recurring keys', () => {
@@ -91,10 +94,15 @@ describe('the shipped packs and extension resolvers', () => {
     expect(resolveScenarioGenerator('temporal')).toBeTypeOf('function');
     expect(resolveCaseGenerator('alu-cases')).toBeTypeOf('function');
     expect(resolveScenarioGenerator('alu-cases')).toBeUndefined();
-    expect(resolveScenarioGenerator('useful-computer/hold')).toBeTypeOf('function');
+    expect(resolveScenarioGenerator('useful-computer/regfile')).toBeTypeOf('function');
+    expect(resolveScenarioGenerator('useful-computer/datapathm')).toBeTypeOf('function');
+    expect(resolveScenarioGenerator('useful-computer/computerm')).toBeTypeOf('function');
     expect(resolveScenarioGenerator('useful-computer/nope')).toBeUndefined();
     expect(resolveCaseGenerator('useful-computer/alu6-cases')).toBeTypeOf('function');
+    expect(resolveCaseGenerator('useful-computer/controllerm-cases')).toBeTypeOf('function');
     expect(resolveHook('useful-computer/first-into-uc')).toBeTypeOf('function');
+    expect(resolveHook('useful-computer/new-machine')).toBeTypeOf('function');
+    expect(resolveHook('useful-computer/chapter-done')).toBeTypeOf('function');
     expect(resolveHook('first-into-uc')).toBeUndefined();
     expect(resolveHook('useful-computer/nope')).toBeUndefined();
   });

@@ -1,0 +1,183 @@
+{
+  "id": 7,
+  "title": "倒计时循环",
+  "caption": "自减到零再停",
+  "goal": "起点 n 在 RAM[240]。从 n−1 开始倒数输出到 0（n=0 时一次也不输出），然后正常停止。",
+  "formula": "OUT₁..OUTₙ = n−1, n−2, …, 0",
+  "chapter": 8,
+  "inputs": [
+    [
+      "E",
+      1
+    ],
+    [
+      "R",
+      1
+    ]
+  ],
+  "outputs": [
+    [
+      "PC",
+      8
+    ],
+    [
+      "IR",
+      16
+    ],
+    [
+      "Phase",
+      2
+    ],
+    [
+      "x1",
+      8
+    ],
+    [
+      "x2",
+      8
+    ],
+    [
+      "x3",
+      8
+    ],
+    [
+      "Out",
+      8
+    ],
+    [
+      "Halt",
+      1
+    ],
+    [
+      "Fault",
+      1
+    ],
+    [
+      "Memory",
+      8
+    ]
+  ],
+  "allowed": [
+    "NAND",
+    "NOT",
+    "AND",
+    "OR",
+    "XOR",
+    "XNOR",
+    "SPLIT",
+    "JOIN",
+    "CONST",
+    "DFF",
+    "ROM",
+    "RAM"
+  ],
+  "hints": [
+    "ADDI x1, x1, 255 就是自减 1：mod 256 的加法里 +255 ≡ −1。",
+    "BNE x1, x0, loop 检查 x1 是否减到 0，没到就跳回循环头；分支偏移是相对当前指令的有符号数。",
+    "n=0 时第一次自减会得到 255——先用 BEQ x1, x0 把零直接送去收尾。"
+  ],
+  "program": {
+    "machine": "minirv-925",
+    "cases": [
+      {
+        "label": "RAM[240]=0",
+        "memory": {
+          "240": 0
+        },
+        "expectedOutput": [],
+        "maxCycles": 600
+      },
+      {
+        "label": "RAM[240]=1",
+        "memory": {
+          "240": 1
+        },
+        "expectedOutput": [
+          0
+        ],
+        "maxCycles": 600
+      },
+      {
+        "label": "RAM[240]=2",
+        "memory": {
+          "240": 2
+        },
+        "expectedOutput": [
+          1,
+          0
+        ],
+        "maxCycles": 600
+      },
+      {
+        "label": "RAM[240]=3",
+        "memory": {
+          "240": 3
+        },
+        "expectedOutput": [
+          2,
+          1,
+          0
+        ],
+        "maxCycles": 600
+      },
+      {
+        "label": "RAM[240]=5",
+        "memory": {
+          "240": 5
+        },
+        "expectedOutput": [
+          4,
+          3,
+          2,
+          1,
+          0
+        ],
+        "maxCycles": 600
+      },
+      {
+        "label": "RAM[240]=9",
+        "memory": {
+          "240": 9
+        },
+        "expectedOutput": [
+          8,
+          7,
+          6,
+          5,
+          4,
+          3,
+          2,
+          1,
+          0
+        ],
+        "maxCycles": 600
+      },
+      {
+        "label": "RAM[240]=16",
+        "memory": {
+          "240": 16
+        },
+        "expectedOutput": [
+          15,
+          14,
+          13,
+          12,
+          11,
+          10,
+          9,
+          8,
+          7,
+          6,
+          5,
+          4,
+          3,
+          2,
+          1,
+          0
+        ],
+        "maxCycles": 600
+      }
+    ],
+    "referenceSource": "; 从 RAM[240] 读起点 n，倒数输出到 0\nLB x1, 240(x0)\nBEQ x1, x0, done\nloop: ADDI x1, x1, 255\nOUT x1\nBNE x1, x0, loop\ndone: HLT"
+  }
+}

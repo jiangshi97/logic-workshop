@@ -83,7 +83,9 @@ it('round-trips eight-bit DFF definitions and discards runtime fields from graph
   expect(restored.library[key].graph.nodes.find(node => node.type === 'DFF')?.bits).toBe(8);
   expect(restored.circuits[24]).toEqual(workspace.circuits[24]);
   raw.inputs[24].D = 256;
-  expect(() => parseWorkspace(JSON.stringify(raw))).toThrow(/位宽/);
+  const oversize = parseWorkspace(JSON.stringify(raw));
+  expect(oversize.dropped?.inputs).toEqual([24]);
+  expect(oversize.inputs[24]).toEqual(createWorkspace().inputs[24]);
 });
 
 it('verifies all thirty-two proofs and clamps progress at the first failed temporal proof', () => {

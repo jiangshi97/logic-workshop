@@ -7,3 +7,5 @@ export * from './utils';
 export type { GeneratorContext, ScenarioGenerator, CaseGenerator } from '../../../src/levelGenerators';
 export type { MachineDescriptor } from '../../../src/machines';
 export type { Level } from '../../../src/levels';
+// 包机器可自带第二套 ISA（如 useful-computer 的 minirv）；声明 isa 时会用到这些类型。
+export type { Isa, IsaInstruction, OperandForm, InstructionFilter, DecodedInstruction } from '../../../src/isa';

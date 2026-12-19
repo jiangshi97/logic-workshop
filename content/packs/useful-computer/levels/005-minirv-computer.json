@@ -1,0 +1,91 @@
+{
+  "id": 5,
+  "title": "minirv 计算机",
+  "caption": "三阶段执行 17 条指令",
+  "chapter": 8,
+  "goal": "用 ROM、RAM 和数据通路组成三阶段 CPU：阶段0取指、1译码、2执行并更新 PC。分支与 JAL 由 PC 加法器算相对目标，JALR 用 ALU 算 rs1+imm8；E=0 冻结；R 清空机器与 RAM；HLT/非法停在阶段2。x1–x3 与 Memory 组合可观察。",
+  "formula": "Fetch→Decode→Execute；minirv 17 条指令驱动真实电路",
+  "inputs": [
+    [
+      "E",
+      1
+    ],
+    [
+      "R",
+      1
+    ]
+  ],
+  "outputs": [
+    [
+      "PC",
+      8
+    ],
+    [
+      "IR",
+      16
+    ],
+    [
+      "Phase",
+      2
+    ],
+    [
+      "x1",
+      8
+    ],
+    [
+      "x2",
+      8
+    ],
+    [
+      "x3",
+      8
+    ],
+    [
+      "Out",
+      8
+    ],
+    [
+      "Halt",
+      1
+    ],
+    [
+      "Fault",
+      1
+    ],
+    [
+      "Memory",
+      8
+    ]
+  ],
+  "allowed": [
+    "NAND",
+    "NOT",
+    "AND",
+    "OR",
+    "XOR",
+    "XNOR",
+    "SPLIT",
+    "JOIN",
+    "CONST",
+    "DFF",
+    "ROM",
+    "RAM"
+  ],
+  "hints": [
+    "ROM 节点 ID=program。IR 在阶段0捕获，阶段2用 IR 的控制信号执行；默认程序是自减循环：把 5 装进 x1，反复自减 1 并输出，减到 0 停止。",
+    "整机控制器只消费停机事件（HLT/非法）；真正的控制信号来自数据通路内部的控制器，它从 ALU 组合拿到本次减法的 Z/Borrow。",
+    "E 门控全部状态与 RAM 写入；R 沿上清状态与 RAM 但保留 ROM。通关后这台 minirv 计算机将登记进机器注册表，后面的编程关都在它上面写程序。"
+  ],
+  "rewardName": "MinirvComputer",
+  "defaultProgram": [
+    10245,
+    11007,
+    57856,
+    33406,
+    57408
+  ],
+  "sequential": {
+    "generator": "useful-computer/computerm",
+    "machine": "minirv-925"
+  }
+}

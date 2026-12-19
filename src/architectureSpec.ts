@@ -4,23 +4,57 @@
 // architectureOracle 是独立参考 CPU（三阶段状态机），期望值全部由此产生，不引用任何电路。
 import type { Inputs, Outputs } from './contracts';
 import { computerIsa } from './isa';
-import type { DecodedInstruction, OperandForm } from './isa';
+import type { DecodedInstruction, Isa, OperandForm } from './isa';
 
-/** 参考表的操作数说明按操作数形态生成；8 位等字样是 v1 布局的口径。 */
-const operandDoc: Record<OperandForm, { param: string; immediate: string }> = {
-  'fixed': { param: '必须为 0', immediate: '必须为 0' },
-  'register-imm': { param: computerIsa.registers.map((r, i) => `${i}=${r}`).join('，'), immediate: '8 位立即数' },
-  'byte': { param: '必须为 0', immediate: '8 位地址' },
-  'target': { param: '必须为 0', immediate: '8 位地址' },
-};
+/** 参考表的操作数说明按操作数形态生成；「8 位」等字样是 v1 布局的口径。
+ *  多寄存器形态只出现在手写 ISA（minirv）里，v1 参考表不会取到这些条目；
+ *  文案按 minirv 的字段含义书写，供按机指令表复用。 */
+function operandDoc(isa: Isa): Record<OperandForm, { param: string; immediate: string }> {
+  return {
+    'fixed': { param: '必须为 0', immediate: '必须为 0' },
+    'register-imm': { param: isa.registers.map((r, i) => `${i}=${r}`).join('，'), immediate: '8 位立即数' },
+    'byte': { param: '必须为 0', immediate: '8 位地址' },
+    'target': { param: '必须为 0', immediate: '8 位地址' },
+    'rrr': { param: 'F1 = rd（写目标），F2 = rs1', immediate: '低位 [3:2] = rs2' },
+    'rr': { param: 'F1 = rd（写目标），F2 = rs1', immediate: 'rs2 必须为 00' },
+    'rri': { param: 'F1 = rd（写目标），F2 = rs1', immediate: '8 位立即数（0–255）' },
+    'load': { param: 'F1 = rd（写目标），F2 = rs1（基址）', immediate: '8 位偏移，地址 = (rs1+imm) mod 256' },
+    'store': { param: 'F1 = rs2（存入的数据），F2 = rs1（基址）', immediate: '8 位偏移，地址 = (rs1+imm) mod 256' },
+    'branch': { param: 'F1 = rs2，F2 = rs1（比较的两寄存器）', immediate: '6 位有符号相对偏移（±32）' },
+    'jump': { param: 'F1 = rd（保存返回地址）', immediate: '8 位有符号相对偏移（±128）' },
+    'jalr': { param: 'F1 = rd（保存返回地址），F2 = rs1（基址）', immediate: '8 位偏移，PC ← rs1+imm' },
+    'out': { param: 'F2 = rs1（输出源）', immediate: '其余位必须为 0' },
+  };
+}
 
-export const instructionSet = computerIsa.instructions.map(instruction => ({
-  opcode: instruction.opcode,
-  name: instruction.mnemonic,
-  param: operandDoc[instruction.form].param,
-  immediate: operandDoc[instruction.form].immediate,
-  effect: instruction.effect,
-}));
+/** 按指令集生成指令参考表行（App 指令规范弹窗展示用）；缺省 v1。 */
+export function instructionRows(isa: Isa = computerIsa) {
+  const doc = operandDoc(isa);
+  return isa.instructions.map(instruction => ({
+    opcode: instruction.opcode,
+    name: instruction.mnemonic,
+    param: doc[instruction.form].param,
+    immediate: doc[instruction.form].immediate,
+    effect: instruction.effect,
+  }));
+}
+
+export const instructionSet = instructionRows();
+
+/** 指令规范弹窗的表头/布局说明/脚注文案：layout 中 `**…**` 片段由 App 加粗展示。
+ *  v1 保持原文（Opcode 列即指令字高 4 位）；minirv 的 opcode 字段是行索引而非位段，首列改标「编号」。 */
+export function instructionSpecNotes(isa: Isa = computerIsa): { codeHeader: string; layout: string; notes: string } {
+  if (isa.key === 'isa-minirv') return {
+    codeHeader: '编号',
+    layout: `每条指令为 ${isa.wordBits} bit：**主操作码[15:13]** · **F1[12:11]** · **F2[10:9]** · **funct3[8:6]** · **低位[5:0]**。八个主操作码全部有主，非法编码由 funct3 越界与保留位承载；F1/F2 的含义随格式变化（寄存器编号 rd/rs1/rs2，或并入跳转偏移）。`,
+    notes: 'x0 恒为零：读恒得 0、写被丢弃。没有标志位——分支的比较在指令内组合完成（相等看差为零，大小看借位）。一切运算 mod 256；分支/跳转目标一律是相对本条地址的有符号偏移。控制器只在 Phase=2 执行有效指令。ROM 编辑器中的指令字使用四位十六进制表示。',
+  };
+  return {
+    codeHeader: 'Opcode',
+    layout: `每条指令为 ${isa.wordBits} bit：**Opcode[15:12]** · **Param[11:8]** · **Imm[7:0]**。除 MOVI 外，Param 必须为 0；NOP、ADD、SUB、OUT、HLT 的 Imm 也必须为 0。未满足约束的编码为非法指令。`,
+    notes: 'Z 是零标志：最近一次写入 A 的结果为 0 时为 1，否则为 0；不写入 A 的指令不会更新它。控制器只在 Phase=2 执行有效指令；JZ 还要求 Z=1。ROM 编辑器中的指令字使用四位十六进制表示。',
+  };
+}
 
 /** 编码一条指令字：高 4 位操作码、中 4 位参数、低 8 位立即数（实现见 isa.ts）。 */
 export function encodeInstruction(op: number, param = 0, imm = 0): number {

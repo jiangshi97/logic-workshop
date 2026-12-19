@@ -106,7 +106,7 @@ describe('scenario programs',()=>{
   let original:Level|undefined;
   beforeAll(()=>{
     original=levels.find(l=>l.id===38);if(original)levels.splice(levels.indexOf(original),1);
-    levels.push({...levels[31],id:38,inputPorts:[{id:'Addr',label:'Addr',bits:8},{id:'R',label:'R',bits:1}],outputPorts:[{id:'IR',label:'IR',bits:16}],allowed:['ROM','DFF'],defaultProgram:[0x1111,0x2222],sequences:()=>[
+    levels.push({...levels[31],id:38,inputPorts:[{id:'Addr',label:'Addr',bits:8},{id:'R',label:'R',bits:1}],outputPorts:[{id:'IR',label:'IR',bits:16}],allowed:['ROM','DFF'],defaultProgram:[0x1111,0x2222],programRom:true,sequences:()=>[
       {id:'alternate',label:'alternate',program:[0x3333,0x4444],steps:[{inputs:{Addr:1,R:0},tick:true,expectedOutputs:{IR:0x4444}}]},
       {id:'default',label:'default',steps:[{inputs:{Addr:1,R:0},tick:true,expectedOutputs:{IR:0x2222}}]},
     ]});

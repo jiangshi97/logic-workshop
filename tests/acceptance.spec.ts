@@ -118,8 +118,14 @@ test('nested component dependencies survive public export and import with equiva
   const broken = structuredClone(exported);
   delete broken.library[first.key];
   await page.locator('input[type=file]').setInputFiles({ name: 'missing-dependency.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(broken)) });
-  await expect(page.getByRole('status')).toContainText('导入失败');
-  expect(graph(await exportWorkspace(page), 15)).toEqual(graph(exported, 15));
+  // v7 宽容解析：缺失依赖的组件连带剪除，引用它的草稿与证明只丢弃自身、回落默认——
+  // 其余进度原样保留，导入照常成功并提示一次「已自动重置」（不再整档拒绝）。
+  await expect(page.getByRole('status')).toContainText('已自动重置', { timeout: 60_000 });
+  const reexported = await exportWorkspace(page);
+  expect(reexported.circuits[15]).toBeUndefined();               // 过期草稿回落目录合成，与种子一致 → 稀疏剪枝
+  expect(reexported.proofs[15]).toBeUndefined();                // 引用过期组件的证明按从未通关处理，链在此截断
+  expect(graph(reexported, 14)).toEqual(graph(exported, 14));   // 其余关卡的草稿与进度不受影响
+  expect(reexported.proofs[14]).toEqual(exported.proofs[14]);
 });
 
 test('selection encapsulation and expansion restore the entire circuit through undo and redo', async ({ page }) => {

@@ -4,13 +4,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { Check, CircleAlert, Code2, ChevronLeft, ChevronRight, Play, Pause, StepForward, RotateCcw } from 'lucide-react';
 import type { CircuitNode, Inputs, Simulation, TestResult, TestRow } from './contracts';
 import { assemble, disassemble } from './assembler';
+import { machineByKey } from './machines';
+import type { InstructionFilter } from './isa';
 import { programmingCases } from './programmingSpec';
 import { instructionLabel } from './ArchitecturePanel';
 
-/** 取 ROM 节点的汇编源：优先已保存的 programSource，否则尝试反汇编 words。 */
-function sourceOf(node: CircuitNode): string {
+/** 取 ROM 节点的汇编源：优先已保存的 programSource，否则按当前机器的 ISA 反汇编 words。 */
+function sourceOf(node: CircuitNode, machine?: InstructionFilter): string {
   if (node.programSource !== undefined) return node.programSource;
-  try { return disassemble(node.words ?? []); }
+  try { return disassemble(node.words ?? [], machine); }
   catch { return '; 当前ROM包含非法指令，请编写新的合法程序。'; }
 }
 const stopNames: Record<string, string> = { halt: '程序已停止', fault: '非法指令，程序已停止', breakpoint: '断点已命中', budget: '超过周期预算，运行已暂停', paused: 'E=0，机器保持' };
@@ -25,7 +27,9 @@ export function ProgrammingPanel({ levelId, node, simulation, result, busy, play
   machineVisible: boolean; onMachineView: () => void;
   machineKey: string; machineOptions: { key: string; label: string }[]; onMachineChange: (key: string) => void;
 }) {
-  const savedSource = sourceOf(node);
+  // 汇编与反汇编都按当前机器的 ISA/指令子集进行；machineKey 由 App 从草稿电路识别得出。
+  const machine = machineKey ? machineByKey(machineKey) : undefined;
+  const savedSource = sourceOf(node, machine);
   const [source, setSource] = useState(savedSource);
   const [memoryPage, setMemoryPage] = useState(15);
   const [casesPage, setCasesPage] = useState(0);
@@ -34,9 +38,9 @@ export function ProgrammingPanel({ levelId, node, simulation, result, busy, play
   useEffect(() => { setSource(savedSource); }, [savedSource, levelId]);
   useEffect(() => { onDirty(dirty); }, [dirty, onDirty]);
   const compilation = useMemo(() => {
-    try { return { result: assemble(source), error: '' }; }
+    try { return { result: assemble(source, machine), error: '' }; }
     catch (error) { return { result: undefined, error: (error as Error).message }; }
-  }, [source]);
+  }, [source, machine]);
   const currentCase = cases.find(item => item.id === simulation.program?.caseId) ?? cases[0];
   const listing = compilation.result?.listing ?? [];
   const pc = simulation.values.PC;
@@ -69,7 +73,7 @@ export function ProgrammingPanel({ levelId, node, simulation, result, busy, play
         <div className="assembly-apply"><p className={compilation.error ? 'assembly-error' : 'assembly-valid'} role={compilation.error ? 'alert' : undefined}>{compilation.error || `${listing.length} 条指令 · 应用会重启当前用例`}</p><button className="test-button" aria-label="应用汇编" disabled={busy || !!compilation.error} onClick={apply}><Check size={14} />应用汇编</button></div>
       </section>
       <section className="assembly-listing"><div className="assembly-section-heading"><strong>{dirty ? '汇编预览' : '已应用指令'}</strong><span>点击圆点设断点</span></div><div className="assembly-listing-scroll"><table><thead><tr><th>断点</th><th>地址</th><th>指令字</th><th>源行 / 指令</th></tr></thead><tbody>{listing.map(item => <tr key={item.address} className={!dirty && item.address === pc ? 'current-instruction' : ''} aria-current={!dirty && item.address === pc ? 'step' : undefined}>
-        <td><button className={`breakpoint-button ${breakpoints.includes(item.address) ? 'set' : ''}`} aria-label={`断点 地址 ${item.address}`} aria-pressed={breakpoints.includes(item.address)} disabled={dirty || busy} onClick={() => breakpoint(item.address)}><span /></button></td><td>{item.address.toString(16).toUpperCase().padStart(2, '0')}</td><td>{item.word.toString(16).toUpperCase().padStart(4, '0')}</td><td><span className="source-line-number">{item.line}</span>{instructionLabel(item.word)}</td>
+        <td><button className={`breakpoint-button ${breakpoints.includes(item.address) ? 'set' : ''}`} aria-label={`断点 地址 ${item.address}`} aria-pressed={breakpoints.includes(item.address)} disabled={dirty || busy} onClick={() => breakpoint(item.address)}><span /></button></td><td>{item.address.toString(16).toUpperCase().padStart(2, '0')}</td><td>{item.word.toString(16).toUpperCase().padStart(4, '0')}</td><td><span className="source-line-number">{item.line}</span>{instructionLabel(item.word, machine?.isa)}</td>
       </tr>)}</tbody></table>{!listing.length && <p className="empty-program">写下程序，汇编结果会显示在这里。</p>}</div></section>
     </div>}
     <div className="programming-observation"><section className="program-output"><div className="assembly-section-heading"><strong>输出事件</strong><span>{simulation.program?.outputs.length ?? 0} 次 OUT</span></div><p data-testid="program-output-events">{simulation.program?.outputs.length ? simulation.program.outputs.join(' → ') : '尚无输出'}</p><small>每条OUT记录一次，即使连续输出相同数字。当前已执行 {simulation.program?.instructions ?? 0} 条指令。</small></section>

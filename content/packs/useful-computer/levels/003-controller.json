@@ -1,0 +1,104 @@
+{
+  "id": 3,
+  "title": "minirv 控制器",
+  "caption": "17 条指令的译码中枢",
+  "chapter": 8,
+  "goal": "先按 §4 验合法：OP 的 funct3 只认 000/100/101/110/111 且 [1:0]/[4] 保留、[5] 多数保留、NOT 要求 rs2=00；立即数类 [8]=0；分支 funct3 只认 000/001/110/111；JAL 的 [2:0]=0；SYSTEM 只认 OUT/HLT 两个整字。合法指令在 Phase=2 输出控制信号，四条分支的比较由 Z/Borrow 组合馈入；非法只亮 Invalid。",
+  "formula": "控制信号=Valid∧(Phase=2)∧指令译码（17 条）；ALUOp：bit0=减/异或/取反/分支，bit1=与/异或，bit2=或/取反",
+  "inputs": [
+    [
+      "Instruction",
+      16
+    ],
+    [
+      "Z",
+      1
+    ],
+    [
+      "Borrow",
+      1
+    ],
+    [
+      "Phase",
+      2
+    ]
+  ],
+  "outputs": [
+    [
+      "RegWrite",
+      1
+    ],
+    [
+      "ALUOp",
+      4
+    ],
+    [
+      "ImmSel",
+      1
+    ],
+    [
+      "MemWrite",
+      1
+    ],
+    [
+      "MemRead",
+      1
+    ],
+    [
+      "Jump",
+      1
+    ],
+    [
+      "Link",
+      1
+    ],
+    [
+      "OutWrite",
+      1
+    ],
+    [
+      "Halt",
+      1
+    ],
+    [
+      "Invalid",
+      1
+    ]
+  ],
+  "allowed": [
+    "NAND",
+    "NOT",
+    "AND",
+    "OR",
+    "XOR",
+    "XNOR",
+    "SPLIT",
+    "JOIN",
+    "CONST",
+    "DFF",
+    "ROM"
+  ],
+  "hints": [
+    "合法判定是一大坨与或式：主操作码选大类，OP 类内再看 funct3、[5] 与 rs2；立即数类的 [8] 必须为 0；分支 funct3 只认 000/001/110/111；JAL 的 [2:0] 全零；SYSTEM 只认 OUT 与 HLT 两个整字。",
+    "全部控制信号用 Phase=2 且合法门控（Invalid=¬Valid 除外）：BEQ 看 Z、BNE 看 ¬Z、BLTU 看 Borrow、BGEU 看 ¬Borrow；JALR/JAL 总是跳。",
+    "ALUOp 是 4 位：bit0=SUB/XOR/NOT/四条分支，bit1=AND/XOR，bit2=OR/NOT；RegWrite 覆盖六条 OP 运算与 ADDI/LB/JALR/JAL，Link 与 Jump 各自覆盖 JAL/JALR。"
+  ],
+  "rewardName": "MiniController",
+  "combinational": {
+    "expect": {
+      "RegWrite": "((((((Instruction div 8192) = 0) & ((Instruction mod 4) = 0) & (((Instruction div 16) mod 2) = 0) & (((Instruction div 64) mod 8 = 0) | ((((Instruction div 64) mod 8 = 4) | ((Instruction div 64) mod 8 = 6) | ((Instruction div 64) mod 8 = 7)) & (((Instruction div 32) mod 2) = 0)) | (((Instruction div 64) mod 8 = 5) & (((Instruction div 32) mod 2) = 0) & (((Instruction div 4) mod 4) = 0)))) | ((((Instruction div 8192) = 1) | ((Instruction div 8192) = 2) | ((Instruction div 8192) = 3) | ((Instruction div 8192) = 5)) & (((Instruction div 256) mod 2) = 0)) | (((Instruction div 8192) = 4) & (((Instruction div 64) mod 8 = 0) | ((Instruction div 64) mod 8 = 1) | ((Instruction div 64) mod 8 = 6) | ((Instruction div 64) mod 8 = 7))) | (((Instruction div 8192) = 6) & ((Instruction mod 8) = 0)) | (((Instruction div 8192) = 7) & ((((Instruction div 64) mod 8 = 0) & (((Instruction div 2048) mod 4) = 0) & ((Instruction mod 64) = 0)) | (((Instruction div 64) mod 8 = 1) & (((Instruction div 2048) mod 4) = 0) & (((Instruction div 512) mod 4) = 0) & ((Instruction mod 64) = 0))))) & (Phase = 2)) & (((Instruction div 8192) = 0) | ((Instruction div 8192) = 1) | ((Instruction div 8192) = 2) | ((Instruction div 8192) = 5) | ((Instruction div 8192) = 6)))",
+      "ALUOp": "(((((Instruction div 8192) = 0) & ((Instruction mod 4) = 0) & (((Instruction div 16) mod 2) = 0) & (((Instruction div 64) mod 8 = 0) | ((((Instruction div 64) mod 8 = 4) | ((Instruction div 64) mod 8 = 6) | ((Instruction div 64) mod 8 = 7)) & (((Instruction div 32) mod 2) = 0)) | (((Instruction div 64) mod 8 = 5) & (((Instruction div 32) mod 2) = 0) & (((Instruction div 4) mod 4) = 0)))) | ((((Instruction div 8192) = 1) | ((Instruction div 8192) = 2) | ((Instruction div 8192) = 3) | ((Instruction div 8192) = 5)) & (((Instruction div 256) mod 2) = 0)) | (((Instruction div 8192) = 4) & (((Instruction div 64) mod 8 = 0) | ((Instruction div 64) mod 8 = 1) | ((Instruction div 64) mod 8 = 6) | ((Instruction div 64) mod 8 = 7))) | (((Instruction div 8192) = 6) & ((Instruction mod 8) = 0)) | (((Instruction div 8192) = 7) & ((((Instruction div 64) mod 8 = 0) & (((Instruction div 2048) mod 4) = 0) & ((Instruction mod 64) = 0)) | (((Instruction div 64) mod 8 = 1) & (((Instruction div 2048) mod 4) = 0) & (((Instruction div 512) mod 4) = 0) & ((Instruction mod 64) = 0))))) & (Phase = 2)) ? (((((Instruction div 8192) = 0) & ((((Instruction div 64) mod 8 = 0) & (((Instruction div 32) mod 2) = 1)) | ((Instruction div 64) mod 8 = 4) | ((Instruction div 64) mod 8 = 5))) | ((Instruction div 8192) = 4)) + (2 * (((Instruction div 8192) = 0) & (((Instruction div 64) mod 8 = 7) | ((Instruction div 64) mod 8 = 4)))) + (4 * (((Instruction div 8192) = 0) & (((Instruction div 64) mod 8 = 6) | ((Instruction div 64) mod 8 = 5))))) : 0",
+      "ImmSel": "((((((Instruction div 8192) = 0) & ((Instruction mod 4) = 0) & (((Instruction div 16) mod 2) = 0) & (((Instruction div 64) mod 8 = 0) | ((((Instruction div 64) mod 8 = 4) | ((Instruction div 64) mod 8 = 6) | ((Instruction div 64) mod 8 = 7)) & (((Instruction div 32) mod 2) = 0)) | (((Instruction div 64) mod 8 = 5) & (((Instruction div 32) mod 2) = 0) & (((Instruction div 4) mod 4) = 0)))) | ((((Instruction div 8192) = 1) | ((Instruction div 8192) = 2) | ((Instruction div 8192) = 3) | ((Instruction div 8192) = 5)) & (((Instruction div 256) mod 2) = 0)) | (((Instruction div 8192) = 4) & (((Instruction div 64) mod 8 = 0) | ((Instruction div 64) mod 8 = 1) | ((Instruction div 64) mod 8 = 6) | ((Instruction div 64) mod 8 = 7))) | (((Instruction div 8192) = 6) & ((Instruction mod 8) = 0)) | (((Instruction div 8192) = 7) & ((((Instruction div 64) mod 8 = 0) & (((Instruction div 2048) mod 4) = 0) & ((Instruction mod 64) = 0)) | (((Instruction div 64) mod 8 = 1) & (((Instruction div 2048) mod 4) = 0) & (((Instruction div 512) mod 4) = 0) & ((Instruction mod 64) = 0))))) & (Phase = 2)) & (((Instruction div 8192) = 1) | ((Instruction div 8192) = 2) | ((Instruction div 8192) = 3) | ((Instruction div 8192) = 5)))",
+      "MemWrite": "((((((Instruction div 8192) = 0) & ((Instruction mod 4) = 0) & (((Instruction div 16) mod 2) = 0) & (((Instruction div 64) mod 8 = 0) | ((((Instruction div 64) mod 8 = 4) | ((Instruction div 64) mod 8 = 6) | ((Instruction div 64) mod 8 = 7)) & (((Instruction div 32) mod 2) = 0)) | (((Instruction div 64) mod 8 = 5) & (((Instruction div 32) mod 2) = 0) & (((Instruction div 4) mod 4) = 0)))) | ((((Instruction div 8192) = 1) | ((Instruction div 8192) = 2) | ((Instruction div 8192) = 3) | ((Instruction div 8192) = 5)) & (((Instruction div 256) mod 2) = 0)) | (((Instruction div 8192) = 4) & (((Instruction div 64) mod 8 = 0) | ((Instruction div 64) mod 8 = 1) | ((Instruction div 64) mod 8 = 6) | ((Instruction div 64) mod 8 = 7))) | (((Instruction div 8192) = 6) & ((Instruction mod 8) = 0)) | (((Instruction div 8192) = 7) & ((((Instruction div 64) mod 8 = 0) & (((Instruction div 2048) mod 4) = 0) & ((Instruction mod 64) = 0)) | (((Instruction div 64) mod 8 = 1) & (((Instruction div 2048) mod 4) = 0) & (((Instruction div 512) mod 4) = 0) & ((Instruction mod 64) = 0))))) & (Phase = 2)) & ((Instruction div 8192) = 3))",
+      "MemRead": "((((((Instruction div 8192) = 0) & ((Instruction mod 4) = 0) & (((Instruction div 16) mod 2) = 0) & (((Instruction div 64) mod 8 = 0) | ((((Instruction div 64) mod 8 = 4) | ((Instruction div 64) mod 8 = 6) | ((Instruction div 64) mod 8 = 7)) & (((Instruction div 32) mod 2) = 0)) | (((Instruction div 64) mod 8 = 5) & (((Instruction div 32) mod 2) = 0) & (((Instruction div 4) mod 4) = 0)))) | ((((Instruction div 8192) = 1) | ((Instruction div 8192) = 2) | ((Instruction div 8192) = 3) | ((Instruction div 8192) = 5)) & (((Instruction div 256) mod 2) = 0)) | (((Instruction div 8192) = 4) & (((Instruction div 64) mod 8 = 0) | ((Instruction div 64) mod 8 = 1) | ((Instruction div 64) mod 8 = 6) | ((Instruction div 64) mod 8 = 7))) | (((Instruction div 8192) = 6) & ((Instruction mod 8) = 0)) | (((Instruction div 8192) = 7) & ((((Instruction div 64) mod 8 = 0) & (((Instruction div 2048) mod 4) = 0) & ((Instruction mod 64) = 0)) | (((Instruction div 64) mod 8 = 1) & (((Instruction div 2048) mod 4) = 0) & (((Instruction div 512) mod 4) = 0) & ((Instruction mod 64) = 0))))) & (Phase = 2)) & ((Instruction div 8192) = 2))",
+      "Jump": "((((((Instruction div 8192) = 0) & ((Instruction mod 4) = 0) & (((Instruction div 16) mod 2) = 0) & (((Instruction div 64) mod 8 = 0) | ((((Instruction div 64) mod 8 = 4) | ((Instruction div 64) mod 8 = 6) | ((Instruction div 64) mod 8 = 7)) & (((Instruction div 32) mod 2) = 0)) | (((Instruction div 64) mod 8 = 5) & (((Instruction div 32) mod 2) = 0) & (((Instruction div 4) mod 4) = 0)))) | ((((Instruction div 8192) = 1) | ((Instruction div 8192) = 2) | ((Instruction div 8192) = 3) | ((Instruction div 8192) = 5)) & (((Instruction div 256) mod 2) = 0)) | (((Instruction div 8192) = 4) & (((Instruction div 64) mod 8 = 0) | ((Instruction div 64) mod 8 = 1) | ((Instruction div 64) mod 8 = 6) | ((Instruction div 64) mod 8 = 7))) | (((Instruction div 8192) = 6) & ((Instruction mod 8) = 0)) | (((Instruction div 8192) = 7) & ((((Instruction div 64) mod 8 = 0) & (((Instruction div 2048) mod 4) = 0) & ((Instruction mod 64) = 0)) | (((Instruction div 64) mod 8 = 1) & (((Instruction div 2048) mod 4) = 0) & (((Instruction div 512) mod 4) = 0) & ((Instruction mod 64) = 0))))) & (Phase = 2)) & (((Instruction div 8192) = 5) | ((Instruction div 8192) = 6) | (((Instruction div 8192) = 4) & ((Instruction div 64) mod 8 = 0) & (Z = 1)) | (((Instruction div 8192) = 4) & ((Instruction div 64) mod 8 = 1) & (Z = 0)) | (((Instruction div 8192) = 4) & ((Instruction div 64) mod 8 = 6) & (Borrow = 1)) | (((Instruction div 8192) = 4) & ((Instruction div 64) mod 8 = 7) & (Borrow = 0))))",
+      "Link": "((((((Instruction div 8192) = 0) & ((Instruction mod 4) = 0) & (((Instruction div 16) mod 2) = 0) & (((Instruction div 64) mod 8 = 0) | ((((Instruction div 64) mod 8 = 4) | ((Instruction div 64) mod 8 = 6) | ((Instruction div 64) mod 8 = 7)) & (((Instruction div 32) mod 2) = 0)) | (((Instruction div 64) mod 8 = 5) & (((Instruction div 32) mod 2) = 0) & (((Instruction div 4) mod 4) = 0)))) | ((((Instruction div 8192) = 1) | ((Instruction div 8192) = 2) | ((Instruction div 8192) = 3) | ((Instruction div 8192) = 5)) & (((Instruction div 256) mod 2) = 0)) | (((Instruction div 8192) = 4) & (((Instruction div 64) mod 8 = 0) | ((Instruction div 64) mod 8 = 1) | ((Instruction div 64) mod 8 = 6) | ((Instruction div 64) mod 8 = 7))) | (((Instruction div 8192) = 6) & ((Instruction mod 8) = 0)) | (((Instruction div 8192) = 7) & ((((Instruction div 64) mod 8 = 0) & (((Instruction div 2048) mod 4) = 0) & ((Instruction mod 64) = 0)) | (((Instruction div 64) mod 8 = 1) & (((Instruction div 2048) mod 4) = 0) & (((Instruction div 512) mod 4) = 0) & ((Instruction mod 64) = 0))))) & (Phase = 2)) & (((Instruction div 8192) = 5) | ((Instruction div 8192) = 6)))",
+      "OutWrite": "((((((Instruction div 8192) = 0) & ((Instruction mod 4) = 0) & (((Instruction div 16) mod 2) = 0) & (((Instruction div 64) mod 8 = 0) | ((((Instruction div 64) mod 8 = 4) | ((Instruction div 64) mod 8 = 6) | ((Instruction div 64) mod 8 = 7)) & (((Instruction div 32) mod 2) = 0)) | (((Instruction div 64) mod 8 = 5) & (((Instruction div 32) mod 2) = 0) & (((Instruction div 4) mod 4) = 0)))) | ((((Instruction div 8192) = 1) | ((Instruction div 8192) = 2) | ((Instruction div 8192) = 3) | ((Instruction div 8192) = 5)) & (((Instruction div 256) mod 2) = 0)) | (((Instruction div 8192) = 4) & (((Instruction div 64) mod 8 = 0) | ((Instruction div 64) mod 8 = 1) | ((Instruction div 64) mod 8 = 6) | ((Instruction div 64) mod 8 = 7))) | (((Instruction div 8192) = 6) & ((Instruction mod 8) = 0)) | (((Instruction div 8192) = 7) & ((((Instruction div 64) mod 8 = 0) & (((Instruction div 2048) mod 4) = 0) & ((Instruction mod 64) = 0)) | (((Instruction div 64) mod 8 = 1) & (((Instruction div 2048) mod 4) = 0) & (((Instruction div 512) mod 4) = 0) & ((Instruction mod 64) = 0))))) & (Phase = 2)) & ((Instruction div 8192) = 7) & ((Instruction div 64) mod 8 = 0))",
+      "Halt": "((((((Instruction div 8192) = 0) & ((Instruction mod 4) = 0) & (((Instruction div 16) mod 2) = 0) & (((Instruction div 64) mod 8 = 0) | ((((Instruction div 64) mod 8 = 4) | ((Instruction div 64) mod 8 = 6) | ((Instruction div 64) mod 8 = 7)) & (((Instruction div 32) mod 2) = 0)) | (((Instruction div 64) mod 8 = 5) & (((Instruction div 32) mod 2) = 0) & (((Instruction div 4) mod 4) = 0)))) | ((((Instruction div 8192) = 1) | ((Instruction div 8192) = 2) | ((Instruction div 8192) = 3) | ((Instruction div 8192) = 5)) & (((Instruction div 256) mod 2) = 0)) | (((Instruction div 8192) = 4) & (((Instruction div 64) mod 8 = 0) | ((Instruction div 64) mod 8 = 1) | ((Instruction div 64) mod 8 = 6) | ((Instruction div 64) mod 8 = 7))) | (((Instruction div 8192) = 6) & ((Instruction mod 8) = 0)) | (((Instruction div 8192) = 7) & ((((Instruction div 64) mod 8 = 0) & (((Instruction div 2048) mod 4) = 0) & ((Instruction mod 64) = 0)) | (((Instruction div 64) mod 8 = 1) & (((Instruction div 2048) mod 4) = 0) & (((Instruction div 512) mod 4) = 0) & ((Instruction mod 64) = 0))))) & (Phase = 2)) & ((Instruction div 8192) = 7) & ((Instruction div 64) mod 8 = 1))",
+      "Invalid": "(((((Instruction div 8192) = 0) & ((Instruction mod 4) = 0) & (((Instruction div 16) mod 2) = 0) & (((Instruction div 64) mod 8 = 0) | ((((Instruction div 64) mod 8 = 4) | ((Instruction div 64) mod 8 = 6) | ((Instruction div 64) mod 8 = 7)) & (((Instruction div 32) mod 2) = 0)) | (((Instruction div 64) mod 8 = 5) & (((Instruction div 32) mod 2) = 0) & (((Instruction div 4) mod 4) = 0)))) | ((((Instruction div 8192) = 1) | ((Instruction div 8192) = 2) | ((Instruction div 8192) = 3) | ((Instruction div 8192) = 5)) & (((Instruction div 256) mod 2) = 0)) | (((Instruction div 8192) = 4) & (((Instruction div 64) mod 8 = 0) | ((Instruction div 64) mod 8 = 1) | ((Instruction div 64) mod 8 = 6) | ((Instruction div 64) mod 8 = 7))) | (((Instruction div 8192) = 6) & ((Instruction mod 8) = 0)) | (((Instruction div 8192) = 7) & ((((Instruction div 64) mod 8 = 0) & (((Instruction div 2048) mod 4) = 0) & ((Instruction mod 64) = 0)) | (((Instruction div 64) mod 8 = 1) & (((Instruction div 2048) mod 4) = 0) & (((Instruction div 512) mod 4) = 0) & ((Instruction mod 64) = 0))))) = 0)"
+    },
+    "cases": {
+      "generator": "useful-computer/controllerm-cases"
+    }
+  }
+}

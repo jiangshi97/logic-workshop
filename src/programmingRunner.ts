@@ -3,7 +3,8 @@
 import { compileSequential } from './sequentialEvaluator';
 import { validateCircuit } from './model';
 import { programmingCases } from './programmingSpec';
-import { isProgrammingLevel } from './programmingMachine';
+import { isProgrammingLevel, machineKeyOf } from './programmingMachine';
+import { computerIsa } from './isa';
 import type { ProgramCase } from './programmingSpec';
 import type { Circuit, ComponentLibrary, Inputs, Signal, Simulation, SimulationFrame, TestResult, TestRow } from './contracts';
 
@@ -13,6 +14,8 @@ import type { Circuit, ComponentLibrary, Inputs, Signal, Simulation, SimulationF
 export function createProgrammingRunner(circuit:Circuit,library:ComponentLibrary,caseId?:string,captureTrace=false) {
   if(!isProgrammingLevel(circuit.levelId))throw new Error('当前不是编程关卡。');
   const error=validateCircuit(circuit,library)[0];if(error)throw new Error(error);
+  // OUT 事件的判定属于 ISA：校验通过意味着草稿必属某台注册机器，此处仅防御性回退 v1。
+  const isa=machineKeyOf(circuit)?.isa??computerIsa;
   const kernel=compileSequential(circuit,library),cases=programmingCases(circuit.levelId);
   let selected:ProgramCase,outputs:Signal[]=[],instructions=0,stopReason:NonNullable<Simulation['program']>['stopReason'];
   let trace:SimulationFrame[]=[];
@@ -35,8 +38,8 @@ export function createProgrammingRunner(circuit:Circuit,library:ComponentLibrary
     const normalized=inputs(i),pre=observe(normalized);
     if(kernel.cycle>=selected.maxCycles&&normalized.R!==1){stopReason='budget';return pre;}
     const executed=pre.Phase===2&&normalized.E===1&&normalized.R===0&&pre.Halt===0&&pre.Fault===0;
-    // This observer recognizes OUT only; all instruction effects come from the gate graph.
-    const outputEvent=executed&&pre.IR===0x8000;
+    // This observer recognizes OUT via the machine's ISA; all instruction effects come from the gate graph.
+    const outputEvent=executed&&typeof pre.IR==='number'&&isa.isOutputInstruction(pre.IR);
     const actual=kernel.step(normalized,true);
     if(captureTrace)trace=[...trace.slice(-63),{cycle:kernel.cycle,inputs:{...normalized},outputs:{...actual},tick:true}];
     if(executed)instructions++;

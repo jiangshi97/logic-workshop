@@ -47,6 +47,9 @@ export interface SequentialSpec {
   scenarios?: ScenarioSpec[];
   /** 命名场景生成器（src/levelGenerators.ts）：编译期展开穷举帧，保持 JSON 小体积。 */
   generator?: string;
+  /** 本关教学所依托的目标计算机（machines.ts 注册表键）：指令参考表等 ISA 展示按它的指令集进行。
+   *  与 program.machine 形状一致；缺省展示 v1（computerIsa）。 */
+  machine?: string;
 }
 export interface ProgramCaseSpec {
   id?: string;
@@ -197,6 +200,8 @@ function validateSequential(id: number, section: unknown, inputPorts: Port[], ou
   if (hasGenerator) {
     if (typeof spec.generator !== 'string' || !spec.generator) fail(id, 'generator 必须是非空字符串。');
   } else validateScenarioList(id, spec.scenarios!, inputPorts, outputPorts);
+  if (spec.machine !== undefined && (typeof spec.machine !== 'string' || !/^[^\s/]{1,64}$/.test(spec.machine)))
+    fail(id, 'sequential.machine 必须是不含空白与斜杠、1–64 字符的注册表键。');
   return spec;
 }
 
@@ -382,7 +387,8 @@ export function compileLevelSpec(input: unknown, context?: CompileContext): Leve
     inputs: inputPorts.map(p => p.id), inputPorts, outputPorts, allowed,
     hints: [...spec.hints], rewardName: spec.rewardName,
     ...(spec.defaultProgram ? { defaultProgram: [...spec.defaultProgram] } : {}),
-    ...(spec.program?.machine ? { machine: spec.program.machine } : {}),
+    ...((spec.program?.machine ?? spec.sequential?.machine) ? { machine: spec.program?.machine ?? spec.sequential?.machine } : {}),
+    ...(scenarios?.some(scenario => scenario.program !== undefined) ? { programRom: true } : {}),
     ...(spec.hooks && Object.keys(spec.hooks).length ? { hooks: { ...spec.hooks } } : {}),
     expectedOutputs,
     ...(mode ? { mode } : {}),

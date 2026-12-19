@@ -2,7 +2,7 @@
 // 判题则按关卡模式分发到掩码内核（combinationalEvaluator/sequentialEvaluator）或编程运行器。
 import { HeadlessCircuit } from 'digitaljs';
 import { Vector3vl } from '3vl';
-import { getLevel, testInputs, testSequences } from './levels';
+import { getLevel, isProgramRomLevel, testInputs, testSequences } from './levels';
 import { getPorts, validateCircuit, validateWorkshopCircuit } from './model';
 import { flattenGraph } from './netlist';
 import { compileCombinational } from './combinationalEvaluator';
@@ -190,9 +190,9 @@ function checkedSession(circuit:Circuit,library:ComponentLibrary):Session {
   const error=(circuit.levelId===0?validateWorkshopCircuit(circuit,library):validateCircuit(circuit,library))[0];if(error)throw new Error(error);
   return compile(circuit,library);
 }
-/** 时序关测试程序覆盖：第 38/44 关判题时用场景自带的 ROM 替换电路中的 program 节点。 */
+/** 时序关测试程序覆盖：programRom 关卡（第 38/44 关与包内同款整机关）判题时用场景自带的 ROM 替换电路中的 program 节点。 */
 function withProgram(circuit:Circuit,program?:number[]):Circuit {
-  if(program===undefined||![38,44].includes(circuit.levelId))return circuit;
+  if(program===undefined||!isProgramRomLevel(circuit.levelId))return circuit;
   return {...circuit,nodes:circuit.nodes.map(n=>n.id==='program'?{...n,words:[...program]}:n)};
 }
 

@@ -1,0 +1,232 @@
+{
+  "id": 11,
+  "title": "内存交换",
+  "caption": "XOR 三交换写回内存",
+  "goal": "a 在 RAM[240]，b 在 RAM[241]。先输出 a、b，用 XOR 三步交换后写回原地址，再输出交换后的两个字节，然后正常停止；结束时 RAM[240] 与 RAM[241] 必须互换。",
+  "formula": "OUT = [a, b, b, a]；RAM[240]↔RAM[241]",
+  "chapter": 8,
+  "inputs": [
+    [
+      "E",
+      1
+    ],
+    [
+      "R",
+      1
+    ]
+  ],
+  "outputs": [
+    [
+      "PC",
+      8
+    ],
+    [
+      "IR",
+      16
+    ],
+    [
+      "Phase",
+      2
+    ],
+    [
+      "x1",
+      8
+    ],
+    [
+      "x2",
+      8
+    ],
+    [
+      "x3",
+      8
+    ],
+    [
+      "Out",
+      8
+    ],
+    [
+      "Halt",
+      1
+    ],
+    [
+      "Fault",
+      1
+    ],
+    [
+      "Memory",
+      8
+    ]
+  ],
+  "allowed": [
+    "NAND",
+    "NOT",
+    "AND",
+    "OR",
+    "XOR",
+    "XNOR",
+    "SPLIT",
+    "JOIN",
+    "CONST",
+    "DFF",
+    "ROM",
+    "RAM"
+  ],
+  "hints": [
+    "XOR 三交换：XOR x1,x1,x2 → XOR x2,x1,x2 → XOR x1,x1,x2，两个寄存器无需第三个就互换。",
+    "SB x1, 240(x0) 把寄存器写回内存：偏移加在基地址 x0 上。",
+    "两次输出之间寄存器已经换了值：第三、四个输出就是互换后的结果，RAM 终值由判题检查。"
+  ],
+  "hooks": {
+    "onFirstClear": "useful-computer/chapter-done"
+  },
+  "program": {
+    "machine": "minirv-925",
+    "cases": [
+      {
+        "label": "RAM[240]=12，RAM[241]=99",
+        "memory": {
+          "240": 12,
+          "241": 99
+        },
+        "expectedOutput": [
+          12,
+          99,
+          99,
+          12
+        ],
+        "maxCycles": 120,
+        "expectedMemory": {
+          "240": 99,
+          "241": 12
+        }
+      },
+      {
+        "label": "RAM[240]=0，RAM[241]=0",
+        "memory": {
+          "240": 0,
+          "241": 0
+        },
+        "expectedOutput": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "maxCycles": 120,
+        "expectedMemory": {
+          "240": 0,
+          "241": 0
+        }
+      },
+      {
+        "label": "RAM[240]=0，RAM[241]=255",
+        "memory": {
+          "240": 0,
+          "241": 255
+        },
+        "expectedOutput": [
+          0,
+          255,
+          255,
+          0
+        ],
+        "maxCycles": 120,
+        "expectedMemory": {
+          "240": 255,
+          "241": 0
+        }
+      },
+      {
+        "label": "RAM[240]=255，RAM[241]=0",
+        "memory": {
+          "240": 255,
+          "241": 0
+        },
+        "expectedOutput": [
+          255,
+          0,
+          0,
+          255
+        ],
+        "maxCycles": 120,
+        "expectedMemory": {
+          "240": 0,
+          "241": 255
+        }
+      },
+      {
+        "label": "RAM[240]=1，RAM[241]=2",
+        "memory": {
+          "240": 1,
+          "241": 2
+        },
+        "expectedOutput": [
+          1,
+          2,
+          2,
+          1
+        ],
+        "maxCycles": 120,
+        "expectedMemory": {
+          "240": 2,
+          "241": 1
+        }
+      },
+      {
+        "label": "RAM[240]=128，RAM[241]=127",
+        "memory": {
+          "240": 128,
+          "241": 127
+        },
+        "expectedOutput": [
+          128,
+          127,
+          127,
+          128
+        ],
+        "maxCycles": 120,
+        "expectedMemory": {
+          "240": 127,
+          "241": 128
+        }
+      },
+      {
+        "label": "RAM[240]=85，RAM[241]=170",
+        "memory": {
+          "240": 85,
+          "241": 170
+        },
+        "expectedOutput": [
+          85,
+          170,
+          170,
+          85
+        ],
+        "maxCycles": 120,
+        "expectedMemory": {
+          "240": 170,
+          "241": 85
+        }
+      },
+      {
+        "label": "RAM[240]=100，RAM[241]=100",
+        "memory": {
+          "240": 100,
+          "241": 100
+        },
+        "expectedOutput": [
+          100,
+          100,
+          100,
+          100
+        ],
+        "maxCycles": 120,
+        "expectedMemory": {
+          "240": 100,
+          "241": 100
+        }
+      }
+    ],
+    "referenceSource": "; 交换 RAM[240] 与 RAM[241]：先读出，再 XOR 三交换写回\nLB x1, 240(x0)\nLB x2, 241(x0)\nOUT x1\nOUT x2\nXOR x1, x1, x2\nXOR x2, x1, x2\nXOR x1, x1, x2\nSB x1, 240(x0)\nSB x2, 241(x0)\nOUT x1\nOUT x2\nHLT"
+  }
+}

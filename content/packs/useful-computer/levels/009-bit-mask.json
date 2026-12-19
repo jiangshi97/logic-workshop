@@ -1,0 +1,202 @@
+{
+  "id": 9,
+  "title": "位掩码",
+  "caption": "与、或、异或与取反",
+  "goal": "n 在 RAM[240]。依次输出 n AND 240、n OR 15、n XOR 255、NOT n（mod 256），然后正常停止。",
+  "formula": "OUT = [n&240, n|15, n^255, ~n]",
+  "chapter": 8,
+  "inputs": [
+    [
+      "E",
+      1
+    ],
+    [
+      "R",
+      1
+    ]
+  ],
+  "outputs": [
+    [
+      "PC",
+      8
+    ],
+    [
+      "IR",
+      16
+    ],
+    [
+      "Phase",
+      2
+    ],
+    [
+      "x1",
+      8
+    ],
+    [
+      "x2",
+      8
+    ],
+    [
+      "x3",
+      8
+    ],
+    [
+      "Out",
+      8
+    ],
+    [
+      "Halt",
+      1
+    ],
+    [
+      "Fault",
+      1
+    ],
+    [
+      "Memory",
+      8
+    ]
+  ],
+  "allowed": [
+    "NAND",
+    "NOT",
+    "AND",
+    "OR",
+    "XOR",
+    "XNOR",
+    "SPLIT",
+    "JOIN",
+    "CONST",
+    "DFF",
+    "ROM",
+    "RAM"
+  ],
+  "hints": [
+    "掩码要先装进寄存器：ADDI x2, x0, 240 再 AND x3, x1, x2——OP 类指令的第二操作数是寄存器。",
+    "OR/XOR 同理：换一个掩码重装 x2，再做运算。",
+    "XOR 255 与 NOT 的结果相同：与全 1 异或就是取反，最后两个输出应该一样。"
+  ],
+  "program": {
+    "machine": "minirv-925",
+    "cases": [
+      {
+        "label": "RAM[240]=0",
+        "memory": {
+          "240": 0
+        },
+        "expectedOutput": [
+          0,
+          15,
+          255,
+          255
+        ],
+        "maxCycles": 90
+      },
+      {
+        "label": "RAM[240]=15",
+        "memory": {
+          "240": 15
+        },
+        "expectedOutput": [
+          0,
+          15,
+          240,
+          240
+        ],
+        "maxCycles": 90
+      },
+      {
+        "label": "RAM[240]=16",
+        "memory": {
+          "240": 16
+        },
+        "expectedOutput": [
+          16,
+          31,
+          239,
+          239
+        ],
+        "maxCycles": 90
+      },
+      {
+        "label": "RAM[240]=85",
+        "memory": {
+          "240": 85
+        },
+        "expectedOutput": [
+          80,
+          95,
+          170,
+          170
+        ],
+        "maxCycles": 90
+      },
+      {
+        "label": "RAM[240]=127",
+        "memory": {
+          "240": 127
+        },
+        "expectedOutput": [
+          112,
+          127,
+          128,
+          128
+        ],
+        "maxCycles": 90
+      },
+      {
+        "label": "RAM[240]=128",
+        "memory": {
+          "240": 128
+        },
+        "expectedOutput": [
+          128,
+          143,
+          127,
+          127
+        ],
+        "maxCycles": 90
+      },
+      {
+        "label": "RAM[240]=170",
+        "memory": {
+          "240": 170
+        },
+        "expectedOutput": [
+          160,
+          175,
+          85,
+          85
+        ],
+        "maxCycles": 90
+      },
+      {
+        "label": "RAM[240]=240",
+        "memory": {
+          "240": 240
+        },
+        "expectedOutput": [
+          240,
+          255,
+          15,
+          15
+        ],
+        "maxCycles": 90
+      },
+      {
+        "label": "RAM[240]=255",
+        "memory": {
+          "240": 255
+        },
+        "expectedOutput": [
+          240,
+          255,
+          0,
+          0
+        ],
+        "maxCycles": 90
+      }
+    ],
+    "referenceSource": "; n 在 RAM[240]\nLB x1, 240(x0)\nADDI x2, x0, 240\nAND x3, x1, x2\nOUT x3\nADDI x2, x0, 15\nOR x3, x1, x2\nOUT x3\nADDI x2, x0, 255\nXOR x3, x1, x2\nOUT x3\nNOT x3, x1\nOUT x3\nHLT"
+  }
+}

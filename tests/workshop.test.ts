@@ -59,7 +59,7 @@ describe('workshop storage (v6)', () => {
     expect(validateWorkshopCircuit(restored.workshop!)).toEqual([]);
   });
 
-  it('migrates v5 saves without a workshop field and rejects bogus workshop payloads', () => {
+  it('migrates v5 saves without a workshop field and drops bogus workshop payloads', () => {
     const v5 = JSON.parse(serializeWorkspace(createWorkspace()));
     expect(v5.version).toBe(7);
     const legacy = JSON.stringify({ ...v5, version: 5 });
@@ -67,7 +67,9 @@ describe('workshop storage (v6)', () => {
     expect(restored.workshop).toBeUndefined();
 
     const tampered = JSON.stringify({ ...v5, workshop: { levelId: 3, revision: 0, nodes: [], wires: [] } });
-    expect(() => parseWorkspace(tampered, { verifyProofs: false })).toThrow(/工坊草稿/);
+    const dropped = parseWorkspace(tampered, { verifyProofs: false });
+    expect(dropped.workshop).toBeUndefined();
+    expect(dropped.dropped?.workshop).toBe(true);
   });
 
   it('saves a workshop-built component under a name and bumps version on same-name saves', () => {

@@ -1,0 +1,211 @@
+{
+  "id": 8,
+  "title": "三路比较",
+  "caption": "相等、小于与不小于",
+  "goal": "a 在 RAM[240]，b 在 RAM[241]。依次输出四个字节：a=b?1:0、a<b?1:0、a≥b?1:0（无符号）、|a−b|，然后正常停止。",
+  "formula": "OUT = [a=b, a<b, a≥b, |a−b|]",
+  "chapter": 8,
+  "inputs": [
+    [
+      "E",
+      1
+    ],
+    [
+      "R",
+      1
+    ]
+  ],
+  "outputs": [
+    [
+      "PC",
+      8
+    ],
+    [
+      "IR",
+      16
+    ],
+    [
+      "Phase",
+      2
+    ],
+    [
+      "x1",
+      8
+    ],
+    [
+      "x2",
+      8
+    ],
+    [
+      "x3",
+      8
+    ],
+    [
+      "Out",
+      8
+    ],
+    [
+      "Halt",
+      1
+    ],
+    [
+      "Fault",
+      1
+    ],
+    [
+      "Memory",
+      8
+    ]
+  ],
+  "allowed": [
+    "NAND",
+    "NOT",
+    "AND",
+    "OR",
+    "XOR",
+    "XNOR",
+    "SPLIT",
+    "JOIN",
+    "CONST",
+    "DFF",
+    "ROM",
+    "RAM"
+  ],
+  "hints": [
+    "先把默认值 1 装进 x3，比较命中就跳过清零指令：BEQ/BLTU/BGEU 命中 → 跳到 OUT，否则落沿清零再 OUT。",
+    "差值也是同一个套路：先算 a−b，a≥b（BGEU 命中）就直接输出，否则改算 b−a。",
+    "比较是无符号的：200 并不小于 100，因为无符号意义下 200 更大。"
+  ],
+  "program": {
+    "machine": "minirv-925",
+    "cases": [
+      {
+        "label": "RAM[240]=5，RAM[241]=5",
+        "memory": {
+          "240": 5,
+          "241": 5
+        },
+        "expectedOutput": [
+          1,
+          0,
+          1,
+          0
+        ],
+        "maxCycles": 120
+      },
+      {
+        "label": "RAM[240]=3，RAM[241]=9",
+        "memory": {
+          "240": 3,
+          "241": 9
+        },
+        "expectedOutput": [
+          0,
+          1,
+          0,
+          6
+        ],
+        "maxCycles": 120
+      },
+      {
+        "label": "RAM[240]=9，RAM[241]=3",
+        "memory": {
+          "240": 9,
+          "241": 3
+        },
+        "expectedOutput": [
+          0,
+          0,
+          1,
+          6
+        ],
+        "maxCycles": 120
+      },
+      {
+        "label": "RAM[240]=0，RAM[241]=0",
+        "memory": {
+          "240": 0,
+          "241": 0
+        },
+        "expectedOutput": [
+          1,
+          0,
+          1,
+          0
+        ],
+        "maxCycles": 120
+      },
+      {
+        "label": "RAM[240]=200，RAM[241]=100",
+        "memory": {
+          "240": 200,
+          "241": 100
+        },
+        "expectedOutput": [
+          0,
+          0,
+          1,
+          100
+        ],
+        "maxCycles": 120
+      },
+      {
+        "label": "RAM[240]=100，RAM[241]=200",
+        "memory": {
+          "240": 100,
+          "241": 200
+        },
+        "expectedOutput": [
+          0,
+          1,
+          0,
+          100
+        ],
+        "maxCycles": 120
+      },
+      {
+        "label": "RAM[240]=255，RAM[241]=254",
+        "memory": {
+          "240": 255,
+          "241": 254
+        },
+        "expectedOutput": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "maxCycles": 120
+      },
+      {
+        "label": "RAM[240]=128，RAM[241]=127",
+        "memory": {
+          "240": 128,
+          "241": 127
+        },
+        "expectedOutput": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "maxCycles": 120
+      },
+      {
+        "label": "RAM[240]=85，RAM[241]=170",
+        "memory": {
+          "240": 85,
+          "241": 170
+        },
+        "expectedOutput": [
+          0,
+          1,
+          0,
+          85
+        ],
+        "maxCycles": 120
+      }
+    ],
+    "referenceSource": "; a 在 RAM[240]，b 在 RAM[241]\nLB x1, 240(x0)\nLB x2, 241(x0)\nADDI x3, x0, 1\nBEQ x1, x2, out1\nADDI x3, x0, 0\nout1: OUT x3\nADDI x3, x0, 1\nBLTU x1, x2, out2\nADDI x3, x0, 0\nout2: OUT x3\nADDI x3, x0, 1\nBGEU x1, x2, out3\nADDI x3, x0, 0\nout3: OUT x3\nSUB x3, x1, x2\nBGEU x1, x2, out4\nSUB x3, x2, x1\nout4: OUT x3\nHLT"
+  }
+}

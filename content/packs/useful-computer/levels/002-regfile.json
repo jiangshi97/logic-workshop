@@ -1,0 +1,78 @@
+{
+  "id": 2,
+  "title": "四寄存器堆",
+  "caption": "x0 恒零，双读一写",
+  "chapter": 8,
+  "goal": "三个实体寄存器 x1–x3 加上恒零的 x0：WEn 与 WAddr 译码选出写入目标（0 号写自动丢弃），两个读口按 RAddr1/RAddr2 同时读出。R 沿上优先清零。",
+  "formula": "沿上 x[WAddr]←WEn?D:x[WAddr]（WAddr=0 丢弃）；Rs1=x[RAddr1]，Rs2=x[RAddr2]；R 优先",
+  "inputs": [
+    [
+      "D",
+      8
+    ],
+    [
+      "WAddr",
+      2
+    ],
+    [
+      "WEn",
+      1
+    ],
+    [
+      "RAddr1",
+      2
+    ],
+    [
+      "RAddr2",
+      2
+    ],
+    [
+      "R",
+      1
+    ]
+  ],
+  "outputs": [
+    [
+      "Rs1",
+      8
+    ],
+    [
+      "Rs2",
+      8
+    ],
+    [
+      "x1",
+      8
+    ],
+    [
+      "x2",
+      8
+    ],
+    [
+      "x3",
+      8
+    ]
+  ],
+  "allowed": [
+    "NAND",
+    "NOT",
+    "AND",
+    "OR",
+    "XOR",
+    "XNOR",
+    "SPLIT",
+    "JOIN",
+    "CONST",
+    "DFF"
+  ],
+  "hints": [
+    "三片八位寄存器分别当 x1/x2/x3：写使能是 WEn 与 WAddr 译码的与，WAddr=0 时三个译码都不命中，写入自然丢弃。",
+    "每个读口是一棵 4:1 选择树：低地址位先在 (0, x1) 与 (x2, x3) 之间选，高地址位再合并；0 号位直接接常量 0。",
+    "R=1 的沿上全部寄存器清零且写使能失效；x1/x2/x3 三个观察口始终直连寄存器本体。"
+  ],
+  "rewardName": "RegisterFile",
+  "sequential": {
+    "generator": "useful-computer/regfile",
+    "machine": "minirv-925"
+  }
+}

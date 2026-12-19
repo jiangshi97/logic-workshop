@@ -8,7 +8,7 @@ beforeEach(async()=>{
   vi.resetModules();
   const {levels}=await import('../src/levels');
   const index=levels.findIndex(l=>l.id===38);if(index>=0)levels.splice(index,1);
-  levels.push({...levels[31],id:38,inputPorts:[{id:'Addr',label:'Addr',bits:8},{id:'R',label:'R',bits:1}],outputPorts:[{id:'IR',label:'IR',bits:16}],allowed:['ROM','DFF'],defaultProgram:[0x1111,0x2222],sequences:()=>[{id:'alternate',label:'alternate',program:[0x3333,0x4444],steps:[{inputs:{Addr:0,R:0},tick:true,expectedOutputs:{IR:0x3333}}]}]});
+  levels.push({...levels[31],id:38,inputPorts:[{id:'Addr',label:'Addr',bits:8},{id:'R',label:'R',bits:1}],outputPorts:[{id:'IR',label:'IR',bits:16}],allowed:['ROM','DFF'],defaultProgram:[0x1111,0x2222],programRom:true,sequences:()=>[{id:'alternate',label:'alternate',program:[0x3333,0x4444],steps:[{inputs:{Addr:0,R:0},tick:true,expectedOutputs:{IR:0x3333}}]}]});
   const {createCircuit}=await import('../src/model');
   fixture=()=>{const c=createCircuit(38);c.nodes.push({id:'ir',label:'ir',type:'DFF',bits:16,position:{x:0,y:0}});
     c.wires=[['Addr','out','program','addr'],['program','q','ir','d'],['R','out','ir','rst'],['ir','q','IR','in']].map(([source,sourceHandle,target,targetHandle],i)=>({id:`w${i}`,source,sourceHandle,target,targetHandle}));return c;};

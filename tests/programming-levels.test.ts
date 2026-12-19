@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { assemble } from '../src/assembler';
+import { assemble, disassemble } from '../src/assembler';
 import { chapters, getLevel, testInputs, testSequences } from '../src/levels';
 import { programmingCases, programmingReferenceSource } from '../src/programmingSpec';
 import { programmingMachine, programmingMachineLibrary } from '../src/programmingMachine';
+import { machineForLevel } from '../src/machines';
 import { judge } from '../src/simulator';
 
 describe('programming challenge specifications', () => {
@@ -28,6 +29,51 @@ describe('programming challenge specifications', () => {
       expect(level.defaultProgram ?? []).toEqual([]);
       expect(testInputs(id)).toEqual([]);
       expect(testSequences(id)).toEqual([]);
+    }
+  });
+
+  it('binds the pack programming levels to the minirv machine', () => {
+    expect(chapters[7]).toBe('指令集扩展');
+    for (let id = 926; id <= 931; id++) {
+      const level = getLevel(id);
+      expect(level.mode).toBe('program');
+      expect(level.chapter).toBe(8);
+      expect(level.machine).toBe('minirv-925');
+      // 与基础编程关同一组端口/元件面：关卡只是换了目标机器，工作台布局不变
+      //（输出端口是 minirv 的 10 项：x1–x3 取代 v1 的 A/B/Z）。
+      expect(level.inputPorts).toEqual(getLevel(44).inputPorts);
+      expect(level.outputPorts.map(p => [p.id, p.bits])).toEqual(
+        [['PC', 8], ['IR', 16], ['Phase', 2], ['x1', 8], ['x2', 8], ['x3', 8], ['Out', 8], ['Halt', 1], ['Fault', 1], ['Memory', 8]]);
+      expect(level.allowed).toEqual(getLevel(44).allowed);
+      expect(level.defaultProgram ?? []).toEqual([]);
+      expect(testInputs(id)).toEqual([]);
+      expect(testSequences(id)).toEqual([]);
+    }
+  });
+
+  it('serves deterministic pack cases with minirv reference sources that halt', () => {
+    for (let id = 926; id <= 931; id++) {
+      const cases = programmingCases(id);
+      expect(cases.length).toBeGreaterThan(0);
+      expect(new Set(cases.map(c => c.id)).size).toBe(cases.length);
+      expect(programmingCases(id)).toEqual(cases);
+      for (const sample of cases) {
+        expect(sample.maxCycles).toBeGreaterThan(0);
+        expect(sample.maxCycles).toBeLessThanOrEqual(40000);
+        for (const value of [...Object.values(sample.memory), ...Object.values(sample.expectedMemory ?? {}), ...sample.expectedOutput]) {
+          expect(Number.isInteger(value)).toBe(true);
+          expect(value).toBeGreaterThanOrEqual(0);
+          expect(value).toBeLessThan(256);
+        }
+      }
+      const original = structuredClone(cases);
+      cases[0].memory[240] = 123;
+      cases[0].expectedOutput.push(123);
+      expect(programmingCases(id)).toEqual(original);
+      const machine = machineForLevel(id);
+      const program = assemble(programmingReferenceSource(id), machine);
+      expect(program.words.length).toBeGreaterThan(0);
+      expect(disassemble(program.words, machine)).toContain('HLT'); // 参考源全部在 minirv 指令子集内且停机
     }
   });
 

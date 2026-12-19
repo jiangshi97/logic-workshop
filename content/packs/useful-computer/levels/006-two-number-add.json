@@ -1,0 +1,187 @@
+{
+  "id": 6,
+  "title": "两数相加",
+  "caption": "从内存读入并求和",
+  "goal": "输入在 RAM[240] 与 RAM[241]。把两数相加（mod 256）后输出，然后正常停止。",
+  "formula": "OUT = (a + b) mod 256",
+  "chapter": 8,
+  "inputs": [
+    [
+      "E",
+      1
+    ],
+    [
+      "R",
+      1
+    ]
+  ],
+  "outputs": [
+    [
+      "PC",
+      8
+    ],
+    [
+      "IR",
+      16
+    ],
+    [
+      "Phase",
+      2
+    ],
+    [
+      "x1",
+      8
+    ],
+    [
+      "x2",
+      8
+    ],
+    [
+      "x3",
+      8
+    ],
+    [
+      "Out",
+      8
+    ],
+    [
+      "Halt",
+      1
+    ],
+    [
+      "Fault",
+      1
+    ],
+    [
+      "Memory",
+      8
+    ]
+  ],
+  "allowed": [
+    "NAND",
+    "NOT",
+    "AND",
+    "OR",
+    "XOR",
+    "XNOR",
+    "SPLIT",
+    "JOIN",
+    "CONST",
+    "DFF",
+    "ROM",
+    "RAM"
+  ],
+  "hints": [
+    "LB x1, 240(x0) 从内存取第一个数：偏移加在基地址 x0（恒为 0）上。",
+    "ADD x3, x1, x2 把两个寄存器相加写进 x3；写 x0 会被丢弃，x1–x3 才保存。",
+    "OUT 输出后用 HLT 停止；加法按 mod 256 回绕（255+1=0）。"
+  ],
+  "hooks": {
+    "onEnter": "useful-computer/new-machine"
+  },
+  "program": {
+    "machine": "minirv-925",
+    "cases": [
+      {
+        "label": "RAM[240]=0，RAM[241]=0",
+        "memory": {
+          "240": 0,
+          "241": 0
+        },
+        "expectedOutput": [
+          0
+        ],
+        "maxCycles": 60
+      },
+      {
+        "label": "RAM[240]=3，RAM[241]=4",
+        "memory": {
+          "240": 3,
+          "241": 4
+        },
+        "expectedOutput": [
+          7
+        ],
+        "maxCycles": 60
+      },
+      {
+        "label": "RAM[240]=255，RAM[241]=1",
+        "memory": {
+          "240": 255,
+          "241": 1
+        },
+        "expectedOutput": [
+          0
+        ],
+        "maxCycles": 60
+      },
+      {
+        "label": "RAM[240]=128，RAM[241]=128",
+        "memory": {
+          "240": 128,
+          "241": 128
+        },
+        "expectedOutput": [
+          0
+        ],
+        "maxCycles": 60
+      },
+      {
+        "label": "RAM[240]=85，RAM[241]=170",
+        "memory": {
+          "240": 85,
+          "241": 170
+        },
+        "expectedOutput": [
+          255
+        ],
+        "maxCycles": 60
+      },
+      {
+        "label": "RAM[240]=200，RAM[241]=100",
+        "memory": {
+          "240": 200,
+          "241": 100
+        },
+        "expectedOutput": [
+          44
+        ],
+        "maxCycles": 60
+      },
+      {
+        "label": "RAM[240]=17，RAM[241]=17",
+        "memory": {
+          "240": 17,
+          "241": 17
+        },
+        "expectedOutput": [
+          34
+        ],
+        "maxCycles": 60
+      },
+      {
+        "label": "RAM[240]=42，RAM[241]=58",
+        "memory": {
+          "240": 42,
+          "241": 58
+        },
+        "expectedOutput": [
+          100
+        ],
+        "maxCycles": 60
+      },
+      {
+        "label": "RAM[240]=240，RAM[241]=15",
+        "memory": {
+          "240": 240,
+          "241": 15
+        },
+        "expectedOutput": [
+          255
+        ],
+        "maxCycles": 60
+      }
+    ],
+    "referenceSource": "; 输入在 RAM[240] 与 RAM[241]\nLB x1, 240(x0)\nLB x2, 241(x0)\nADD x3, x1, x2\nOUT x3\nHLT"
+  }
+}

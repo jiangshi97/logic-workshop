@@ -27,7 +27,11 @@ export interface Level {
   sequences?: () => TestSequence[];
   cases?: () => Inputs[];
   defaultProgram?: number[];
-  /** 编程关绑定的目标计算机（machines.ts 注册表键）；缺省取注册表第一台。 */
+  /** 时序关场景自带 ROM 程序（第 38/44 关与关卡包内同款整机关）：初始电路注入并保护 id=program 的
+   *  ROM 节点，判题/回放逐场景换装程序；由“任一场景携带 program”在编译期派生，不再是关卡号硬编码。 */
+  programRom?: boolean;
+  /** 绑定的目标计算机（machines.ts 注册表键）；编程关来自 program.machine，时序关可经
+   *  sequential.machine 声明（用于指令参考表等 ISA 展示）。缺省取注册表第一台。 */
   machine?: string;
   /** 所属关卡包键（levelPack.ts）；基础目录关卡无此字段。 */
   pack?: string;
@@ -65,4 +69,9 @@ export function testInputs(id: number): Inputs[] {
 
 export function testSequences(id: number): TestSequence[] {
   return getLevel(id).sequences?.() ?? [];
+}
+
+/** 是否为“场景自带 ROM 程序”的时序关（非抛出版本，未知关卡号返回 false）。 */
+export function isProgramRomLevel(id: number): boolean {
+  return levels.find(level => level.id === id)?.programRom ?? false;
 }

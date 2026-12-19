@@ -3,6 +3,7 @@ import { getLevel } from '../src/levels';
 import { sequentialReferenceCircuit } from './sequential-fixtures';
 import { architectureReferenceCircuit } from '../src/architectureCircuits';
 import { isProgrammingLevel, programmingReferenceCircuit } from '../src/programmingMachine';
+import { packReferenceCircuit } from '../content/packs/useful-computer/machine';
 
 type Pin = { node: string; port: string };
 
@@ -174,6 +175,12 @@ export function referenceCircuit(levelId: number): Circuit {
       b.output(b.gate('AND', b.gate('NOT', anyBit), zValid), 'Z');
       break;
     }
+    case 922:
+    case 923:
+    case 924:
+    case 925:
+      // useful-computer 包（minirv 机器）：922–924 为单组件直连参考电路，925 为整机 + 关卡默认程序。
+      return packReferenceCircuit(getLevel(levelId));
     default: throw new Error(`No reference circuit for lesson ${levelId}`);
   }
   return b.circuit;

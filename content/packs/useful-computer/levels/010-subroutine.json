@@ -1,0 +1,175 @@
+{
+  "id": 10,
+  "title": "子程序调用",
+  "caption": "翻倍再翻倍",
+  "goal": "n 在 RAM[240]。调用同一个「翻倍」子程序两次得到 4n（mod 256）并输出，然后正常停止；子程序用 JALR 返回调用点。",
+  "formula": "OUT = 4n mod 256",
+  "chapter": 8,
+  "inputs": [
+    [
+      "E",
+      1
+    ],
+    [
+      "R",
+      1
+    ]
+  ],
+  "outputs": [
+    [
+      "PC",
+      8
+    ],
+    [
+      "IR",
+      16
+    ],
+    [
+      "Phase",
+      2
+    ],
+    [
+      "x1",
+      8
+    ],
+    [
+      "x2",
+      8
+    ],
+    [
+      "x3",
+      8
+    ],
+    [
+      "Out",
+      8
+    ],
+    [
+      "Halt",
+      1
+    ],
+    [
+      "Fault",
+      1
+    ],
+    [
+      "Memory",
+      8
+    ]
+  ],
+  "allowed": [
+    "NAND",
+    "NOT",
+    "AND",
+    "OR",
+    "XOR",
+    "XNOR",
+    "SPLIT",
+    "JOIN",
+    "CONST",
+    "DFF",
+    "ROM",
+    "RAM"
+  ],
+  "hints": [
+    "JAL x2, double 跳到子程序，并把返回地址 PC+1 存进 x2。",
+    "子程序末尾 JALR x0, 0(x2) 跳回 x2 指向的地址；rd 写 x0 表示丢弃返回链接。",
+    "两次调用复用同一个返回地址寄存器没问题——第二次 JAL 覆盖它，而那次返回后就不再需要。"
+  ],
+  "program": {
+    "machine": "minirv-925",
+    "cases": [
+      {
+        "label": "RAM[240]=0",
+        "memory": {
+          "240": 0
+        },
+        "expectedOutput": [
+          0
+        ],
+        "maxCycles": 90
+      },
+      {
+        "label": "RAM[240]=1",
+        "memory": {
+          "240": 1
+        },
+        "expectedOutput": [
+          4
+        ],
+        "maxCycles": 90
+      },
+      {
+        "label": "RAM[240]=5",
+        "memory": {
+          "240": 5
+        },
+        "expectedOutput": [
+          20
+        ],
+        "maxCycles": 90
+      },
+      {
+        "label": "RAM[240]=32",
+        "memory": {
+          "240": 32
+        },
+        "expectedOutput": [
+          128
+        ],
+        "maxCycles": 90
+      },
+      {
+        "label": "RAM[240]=63",
+        "memory": {
+          "240": 63
+        },
+        "expectedOutput": [
+          252
+        ],
+        "maxCycles": 90
+      },
+      {
+        "label": "RAM[240]=64",
+        "memory": {
+          "240": 64
+        },
+        "expectedOutput": [
+          0
+        ],
+        "maxCycles": 90
+      },
+      {
+        "label": "RAM[240]=65",
+        "memory": {
+          "240": 65
+        },
+        "expectedOutput": [
+          4
+        ],
+        "maxCycles": 90
+      },
+      {
+        "label": "RAM[240]=100",
+        "memory": {
+          "240": 100
+        },
+        "expectedOutput": [
+          144
+        ],
+        "maxCycles": 90
+      },
+      {
+        "label": "RAM[240]=200",
+        "memory": {
+          "240": 200
+        },
+        "expectedOutput": [
+          32
+        ],
+        "maxCycles": 90
+      }
+    ],
+    "referenceSource": "; 调用两次「翻倍」子程序：结果 = 4n\nLB x1, 240(x0)\nJAL x2, double\nJAL x2, double\nOUT x1\nHLT\ndouble: ADD x1, x1, x1\nJALR x0, 0(x2)"
+  }
+}

@@ -1,6 +1,6 @@
 // 电路领域模型：端口形状、关卡初始电路、全部合法性校验，以及增删连线的原子操作。
 // 所有修改电路的函数都遵循「先构造 next、再 validateCircuit、有错即抛」的模式，保证电路恒为合法状态。
-import { getLevel } from './levels';
+import { getLevel, isProgramRomLevel } from './levels';
 import { createId } from './id';
 import { hasCombinationalCycle } from './netlist';
 import { isProgrammingLevel, machineForLevel, machineKeyOf, validateProgrammingMachine } from './machines';
@@ -30,14 +30,15 @@ export function ports(type: NodeType) {
   const typed = getPorts({ id:'',type,label:'',position:{x:0,y:0} });
   return { inputs:typed.inputs.map(port=>port.id), outputs:typed.outputs.map(port=>port.id) };
 }
-/** 生成一关的初始电路：固定 INPUT/OUTPUT 端口；编程关卡返回关卡绑定的机器（ROM 清空）；第 38/44 关额外带 ROM 节点（id 固定为 program）。 */
+/** 生成一关的初始电路：固定 INPUT/OUTPUT 端口；编程关卡返回关卡绑定的机器（ROM 清空）；
+ *  programRom 时序关（第 38/44 关与包内同款整机关）额外带 ROM 节点（id 固定为 program）。 */
 export function createCircuit(levelId: number): Circuit {
   if(isProgrammingLevel(levelId))return machineForLevel(levelId).circuit(levelId);
   const level = getLevel(levelId);
   return { levelId,revision:0,wires:[],nodes:[
     ...level.inputPorts.map((port,i)=>({id:port.id,label:port.id,type:'INPUT' as const,bits:port.bits,position:{x:90,y:level.inputPorts.length===1?190:90+i*145}})),
     ...level.outputPorts.map((port,i)=>({id:port.id,label:port.id,type:'OUTPUT' as const,bits:port.bits,position:{x:700,y:level.outputPorts.length===1?190:140+i*145}})),
-    ...([38,44].includes(levelId)?[{id:'program',label:'ROM',type:'ROM' as const,bits:16,words:[...(level.defaultProgram??[])],position:{x:380,y:70}}]:[]),
+    ...(level.programRom?[{id:'program',label:'ROM',type:'ROM' as const,bits:16,words:[...(level.defaultProgram??[])],position:{x:380,y:70}}]:[]),
   ] };
 }
 /** 单张图的结构校验：ID、类型、位宽、常量范围、ROM 字、导线方向与位宽一致、输入端口禁止多驱动、规模上限。 */
@@ -199,9 +200,10 @@ export function connect(circuit:Circuit,source:string,sourceHandle:string,target
 export function canConnect(circuit:Circuit,source:string,sourceHandle:string,target:string,targetHandle:string,library:ComponentLibrary={},workshop=false):boolean {
   try { connect(circuit,source,sourceHandle,target,targetHandle,library,workshop);return true; } catch { return false; }
 }
-/** 删除选中内容：编程关卡不可编辑；固定端口与第 38/44 关的 program ROM 不可删除，悬空导线一并清理。工坊模式下一切可删。 */
+/** 删除选中内容：编程关卡不可编辑；固定端口与 programRom 关卡的 program ROM 不可删除，悬空导线一并清理。工坊模式下一切可删。 */
 export function removeSelection(circuit:Circuit,nodeIds:string[],wireIds:string[],workshop=false): Circuit {
   if(!workshop&&isProgrammingLevel(circuit.levelId))return circuit;
-  const removable=new Set(circuit.nodes.filter(n=>workshop?nodeIds.includes(n.id):(n.type!=='INPUT'&&n.type!=='OUTPUT'&&!([38,44].includes(circuit.levelId)&&n.id==='program')&&nodeIds.includes(n.id))).map(n=>n.id));
+  const protectProgram=!workshop&&isProgramRomLevel(circuit.levelId);
+  const removable=new Set(circuit.nodes.filter(n=>workshop?nodeIds.includes(n.id):(n.type!=='INPUT'&&n.type!=='OUTPUT'&&!((protectProgram)&&n.id==='program')&&nodeIds.includes(n.id))).map(n=>n.id));
   return {...circuit,revision:circuit.revision+1,nodes:circuit.nodes.filter(n=>!removable.has(n.id)),wires:circuit.wires.filter(w=>!wireIds.includes(w.id)&&!removable.has(w.source)&&!removable.has(w.target))};
 }

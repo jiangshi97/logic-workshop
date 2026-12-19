@@ -1,0 +1,104 @@
+{
+  "id": 4,
+  "title": "minirv 数据通路",
+  "caption": "让 17 条指令真正执行",
+  "chapter": 8,
+  "goal": "Exec 沿上执行指令：寄存器堆按指令位选址（rd=F1、rs1=F2，OP 的 rs2 在 [3:2]，分支与 SB 的第二寄存器在 F1），ALU 做六运算，写总线在 ALU 结果、PC+1 链接值与 LB 数据之间选。没有标志寄存器——分支比较用本次减法的组合 Z/Borrow。HLT 或非法锁定到复位；Target/Addr/Store/MemWrite/MemRead 组合输出。",
+  "formula": "沿上 x[rd]←RegWrite?(Link?PC+1:MemRead?Data:ALU):x[rd]；分支比较用组合 Z/Borrow",
+  "inputs": [
+    [
+      "Instruction",
+      16
+    ],
+    [
+      "Data",
+      8
+    ],
+    [
+      "PC",
+      8
+    ],
+    [
+      "Exec",
+      1
+    ],
+    [
+      "R",
+      1
+    ]
+  ],
+  "outputs": [
+    [
+      "x1",
+      8
+    ],
+    [
+      "x2",
+      8
+    ],
+    [
+      "x3",
+      8
+    ],
+    [
+      "Out",
+      8
+    ],
+    [
+      "Halt",
+      1
+    ],
+    [
+      "Fault",
+      1
+    ],
+    [
+      "Jump",
+      1
+    ],
+    [
+      "Target",
+      8
+    ],
+    [
+      "Addr",
+      8
+    ],
+    [
+      "Store",
+      8
+    ],
+    [
+      "MemWrite",
+      1
+    ],
+    [
+      "MemRead",
+      1
+    ]
+  ],
+  "allowed": [
+    "NAND",
+    "NOT",
+    "AND",
+    "OR",
+    "XOR",
+    "XNOR",
+    "SPLIT",
+    "JOIN",
+    "CONST",
+    "DFF",
+    "ROM",
+    "RAM"
+  ],
+  "hints": [
+    "四个积木：预译码（切出 imm8 与主操作码独热）、控制器、寄存器堆、六运算 ALU——可以从已通关电路导入，也可以直接用门搭。",
+    "ALU 的 B 在 rs2 与 imm8 之间由 ImmSel 切换；JALR 的跳转目标就是 ALU 的 rs1+imm8，分支与 JAL 的目标由专门的加法器算 PC+有符号偏移。",
+    "Halt/Fault 是锁存器：HLT 只亮 Halt，非法字两个都亮，之后 Exec 不再生效；R 沿上连同寄存器与 Out 全部清零。"
+  ],
+  "rewardName": "MiniDatapath",
+  "sequential": {
+    "generator": "useful-computer/datapathm",
+    "machine": "minirv-925"
+  }
+}

@@ -20,13 +20,13 @@ import { WireEdge, type FlowEdge } from './WireEdge';
 import { CircuitPreview, ComponentPreview } from './ComponentPreview';
 import { TimingWaveform } from './TimingWaveform';
 import { ArchitecturePanel, ProgramEditor } from './ArchitecturePanel';
-import { instructionSet } from './architectureSpec';
-import { architectureLibrary } from './architectureCircuits';
+import { instructionRows, instructionSpecNotes } from './architectureSpec';
 import { activeVariant, groupComponentFamilies } from './libraryGrouping';
 import { ProgrammingPanel } from './ProgrammingPanel';
 import { programmingCases } from './programmingSpec';
-import { machineByKey, machineKeyOf, machines } from './machines';
+import { canonicalMachineLibrary, machineByKey, machineKeyOf, machines } from './machines';
 import { assemble } from './assembler';
+import { resolveIsa } from './isa';
 import { WorkshopView } from './WorkshopView';
 import { displayNumber, isUnlocked, nextLevelId } from './progress';
 import { resolveHook, isOnceLevelEvent, type HookContext, type LevelHookKey, type TestReport } from './levelPack';
@@ -64,7 +64,10 @@ function Workshop() {
   // 架构期调色板（教学组件、8/16 位总线、门按总线位宽放置）：第 6 章及以后的关卡都算——
   // 含第 7 章编程关与关卡包追加章节；`=== 6` 会把扩展章节关回基础调色板（位宽只剩 1–4）。
   const architecture = level.chapter >= 6;
-  const teachingLibrary = useMemo(architectureLibrary, []);
+  // 教学组件面 = 基础教学组件 + 各注册机器的规范依赖闭包（关卡包机器的组件同属代码拥有的
+  // 规范面）：通关其 sourceLevel 前不出现在组件库，通关后与基础教学组件同待遇——可添加/查看
+  // 内部电路，但不可编辑/重命名/删除（那些操作只留给玩家自建组件）。
+  const teachingLibrary = useMemo(canonicalMachineLibrary, []);
   const chapterGroups = useMemo(() => chapters.map((title, index) => ({
     number: index + 1, title, lessons: levels.filter(item => item.chapter === index + 1),
   })).filter(group => group.lessons.length > 0), []);
@@ -77,6 +80,14 @@ function Workshop() {
     [workspace.proofs]);
   const activeMachineKey = useMemo(() => (programming ? machineKeyOf(circuit)?.key : undefined) ?? machineOptions[0]?.key ?? '',
     [programming, circuit, machineOptions]);
+  // 当前机器的 ISA：编程面板/机器观察的汇编、反汇编与指令展示都按它进行（未声明 isa 的机器即 v1）。
+  const activeIsa = useMemo(() => resolveIsa(machineByKey(activeMachineKey || undefined)), [activeMachineKey]);
+  // 时序建造关经 sequential.machine 声明教学所依托的机器时，指令参考表与 ROM 汇编展示按该机 ISA 进行。
+  const levelIsa = useMemo(
+    () => programming ? activeIsa : level.mode === 'sequential' && level.machine ? resolveIsa(machineByKey(level.machine)) : activeIsa,
+    [programming, activeIsa, level]);
+  // 指令规范弹窗的表头/布局/脚注（v1 原文；minirv 版按其主操作码·funct3 布局书写）。
+  const specNotes = useMemo(() => instructionSpecNotes(levelIsa), [levelIsa]);
   // ---- 编辑器状态：撤销历史、判题结果、连线/选择/提示/弹窗等 ----
   const [history, setHistory] = useState<Record<number, { past: Circuit[]; future: Circuit[] }>>({});
   const [result, setResult] = useState<TestResult | null>(null);
@@ -174,6 +185,14 @@ function Workshop() {
   useEffect(() => { setObservedStep(null); }, [circuit.revision, fitEpoch]);
 
   const notify = useCallback((message: string) => setToast(message), []);
+  // 宽容解析附注（storage.parseWorkspace 的 dropped）：关卡/组件库换代后被丢弃的过期旧档
+  // 条目计数——提示用户发生过自动重置，但不阻断（数据本身已按回落默认恢复）。
+  const droppedNote = useCallback((restored: Workspace): string => {
+    const dropped = restored.dropped;
+    if (!dropped) return '';
+    const count = dropped.drafts.length + dropped.proofs.length + dropped.inputs.length + dropped.components.length + (dropped.workshop ? 1 : 0);
+    return count ? `存档中有 ${count} 项与当前版本不兼容的旧数据，已自动重置。` : '';
+  }, []);
   // ---- 关卡钩子（关卡包扩展点）：事件目录与运行上下文的完整定义见 packages/level-api。
   // 一次性事件的触发记录写入存档（firedHooks）保证只触发一次；周期性事件每次都触发。
   // 钩子只能经 notify/showMessage/本关私有 store/importCircuit 产生可见效果，执行出错以 toast 报告、不中断游戏。
@@ -255,9 +274,11 @@ function Workshop() {
       setPending(null); setSelection({ nodes: [], wires: [] }); setInspect(null); setPackageMode(null); setReplaceTarget(null); setResetOpen(false); setPanel('task');
       setFitEpoch(epoch => epoch + 1);
       setBusy(''); setVerifyingInitial(false);
+      const note = droppedNote(restored);
+      if (note) notify(note);
     }).catch(error => { if (error.name !== 'AbortError') { setBusy(''); setVerifyingInitial(false); setSaveStatus('存档读取失败；新编辑会创建存档'); notify(`存档读取失败：${error.message}`); } });
     return () => controller.abort();
-  }, [initial, notify]);
+  }, [initial, notify, droppedNote]);
   useEffect(() => () => taskAbort.current?.abort(), []);
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(''), 4500); return () => clearTimeout(timer); }, [toast]);
   useEffect(() => {
@@ -557,7 +578,8 @@ function Workshop() {
       setFitEpoch(epoch => epoch + 1);
       setWorkspace(imported); setHistory({}); setResult(null); setSelection({ nodes: [], wires: [] }); setPending(null); setPlaying(false);
       setInspect(null); setPackageMode(null); setReplaceTarget(null); setResetOpen(false); setProgramId(null); setPanel('task'); setBreakpoints([]); setProgramDirty(false); setMachineVisible(false);
-      notify('存档已导入，通关记录已重新验证。');
+      const note = droppedNote(imported);
+      notify('存档已导入，通关记录已重新验证。' + (note ? ` ${note}` : ''));
     } catch (error) { if ((error as Error).name !== 'AbortError') { setBusy(''); notify(`导入失败：${(error as Error).message}`); } }
     if (importInput.current) importInput.current.value = '';
   };
@@ -855,8 +877,8 @@ function Workshop() {
           <div className="task-panel-scroll">
             {panel === 'task' ? <><div className="task-eyebrow">关卡 {String(displayNumber(current)).padStart(2, '0')}<span>{workspace.proofs[current] ? '已完成' : '进行中'}</span></div>
               <h1>{level.title}</h1>
-              {architecture && level.mode === 'sequential' && <ArchitecturePanel simulation={simulation} program={circuit.nodes.find(n => n.id === 'program' && n.type === 'ROM')} disabled={!!busy} onEdit={() => { setPlaying(false); setProgramId('program'); }} />}
-              {programming && <ArchitecturePanel simulation={simulation} disabled={!!busy} onEdit={() => {}} />}
+              {architecture && level.mode === 'sequential' && <ArchitecturePanel simulation={simulation} program={circuit.nodes.find(n => n.id === 'program' && n.type === 'ROM')} disabled={!!busy} isa={levelIsa} onEdit={() => { setPlaying(false); setProgramId('program'); }} />}
+              {programming && <ArchitecturePanel simulation={simulation} disabled={!!busy} isa={activeIsa} onEdit={() => {}} />}
               <div className="goal-section"><h3>目标</h3><p>{level.goal}</p><div className="formula">{level.formula}</div>
                 {architecture && level.mode === 'sequential' && current >= 37 && <button className="secondary-button instruction-spec-button" onClick={() => setInstructionSpecOpen(true)}><BookOpen size={14} />查看指令规范</button>}
               </div>
@@ -882,7 +904,7 @@ function Workshop() {
                   : <><CircuitBoard size={23} /><strong>{result && !resultCurrent ? '电路已修改' : '等待验证'}</strong><p>{result && !resultCurrent ? '重新测试当前电路。' : temporal ? '完成连接后，测试连续输入、保持、复位与时钟沿。' : level.cases ? '完成连接后，运行公开测试集。' : '完成连接后，测试所有输入组合。'}</p></>}
               </div>
             </> : <div className="properties-section"><h3>所选对象</h3>{selectedNode ? <><h1>{selectedNode.label}</h1><dl><dt>类型</dt><dd>{selectedNode.type}</dd><dt>位宽</dt><dd>{selectedNode.type === 'COMPONENT' ? `${getPorts(selectedNode, workspace.library).inputs.map(p => p.bits).join(',')} → ${getPorts(selectedNode, workspace.library).outputs.map(p => p.bits).join(',')}` : selectedNode.bits ?? 1} bit</dd><dt>当前信号</dt><dd>{selectedNode.type === 'INPUT' ? inputs[selectedNode.id] : simulation.values[selectedNode.id] ?? 'X'}</dd><dt>位置</dt><dd>{Math.round(selectedNode.position.x)}, {Math.round(selectedNode.position.y)}</dd></dl>
-                {!programming && selectedNode.type !== 'INPUT' && selectedNode.type !== 'OUTPUT' && !(selectedNode.id === 'program' && [38, 44].includes(current)) && <label className="property-input">名称<input aria-label="节点名称" maxLength={160} placeholder="给这个元件起个名字，便于区分" value={selectedNode.label}
+                {!programming && selectedNode.type !== 'INPUT' && selectedNode.type !== 'OUTPUT' && !(selectedNode.id === 'program' && level.programRom) && <label className="property-input">名称<input aria-label="节点名称" maxLength={160} placeholder="给这个元件起个名字，便于区分" value={selectedNode.label}
                   onChange={e => { const label = e.target.value; if (!label.trim()) return; commit({ ...circuit, revision: circuit.revision + 1, nodes: circuit.nodes.map(n => n.id !== selectedNode.id ? n : { ...n, label }) }); }} /></label>}
                 <label className="property-input">注释<textarea aria-label="节点注释" maxLength={200} rows={2} placeholder="给这个节点写点说明（只作展示，不影响判题）" value={selectedNode.note ?? ''}
                   onChange={e => { const note = e.target.value; commit({ ...circuit, revision: circuit.revision + 1, nodes: circuit.nodes.map(n => n.id !== selectedNode.id ? n : note ? { ...n, note } : { ...n, note: undefined }) }); }} /></label>
@@ -894,7 +916,7 @@ function Workshop() {
                 {!programming && (selectedNode.type === 'CONST' || selectedNode.type === 'CONSTN') && <label className="property-input">常量值<input aria-label="常量值" type="number" min="0" max={2 ** (selectedNode.bits ?? 1) - 1} value={selectedNode.value ?? 0} onChange={e => { const value = Math.max(0, Math.min(2 ** (selectedNode.bits ?? 1) - 1, Math.trunc(Number(e.target.value)))); commit({ ...circuit, revision: circuit.revision + 1, nodes: circuit.nodes.map(n => n.id === selectedNode.id ? { ...n, value } : n) }); }} /></label>}
                 {!programming && selectedNode.type === 'ROM' && <button className="secondary-button" onClick={() => { setPlaying(false); setProgramId(selectedNode.id); }}>编辑 ROM 程序</button>}
                 {selectedNode.type === 'COMPONENT' && workspace.library[selectedNode.componentKey!]?.deleted ? <><p className="deleted-component-note">该组件已从组件库删除，请替换或移除此残留实例。</p><button className="secondary-button" onClick={() => openReplace(selectedNode.id)}><Replace size={14} />替换组件</button></> : selectedNode.type === 'COMPONENT' && <><button className="secondary-button" onClick={() => setInspect(workspace.library[selectedNode.componentKey!])}><Eye size={14} />查看内部电路</button><button className="secondary-button" onClick={() => { try { commit(expandComponent(circuit, selectedNode.id, workspace.library)); setSelection({ nodes: [], wires: [] }); } catch (error) { notify((error as Error).message); } }}><UnfoldHorizontal size={14} />展开组件</button><button className="secondary-button" onClick={() => openReplace(selectedNode.id)}><Replace size={14} />替换组件</button></>}
-                {programming || selectedNode.type === 'INPUT' || selectedNode.type === 'OUTPUT' || (selectedNode.id === 'program' && [38, 44].includes(current)) ? <p className="muted">关卡固定端口 / 程序存储器</p> : <button className="secondary-button" onClick={deleteSelected}><Trash2 size={14} />删除组件</button>}</>
+                {programming || selectedNode.type === 'INPUT' || selectedNode.type === 'OUTPUT' || (selectedNode.id === 'program' && level.programRom) ? <p className="muted">关卡固定端口 / 程序存储器</p> : <button className="secondary-button" onClick={deleteSelected}><Trash2 size={14} />删除组件</button>}</>
                 : selectedWire ? <><h1>导线</h1><dl><dt>来源</dt><dd>{circuit.nodes.find(n => n.id === selectedWire.source)?.label}.{selectedWire.sourceHandle}</dd><dt>目标</dt><dd>{circuit.nodes.find(n => n.id === selectedWire.target)?.label}.{selectedWire.targetHandle}</dd><dt>信号</dt><dd>{simulation.wires[selectedWire.id]}</dd></dl>{!programming && <button className="secondary-button" onClick={deleteSelected}><Trash2 size={14} />删除导线</button>}</>
                 : <div className="empty-selection"><MousePointer2 size={26} /><p>未选择对象</p></div>}</div>}
           </div>
@@ -925,16 +947,16 @@ function Workshop() {
       <footer>{inspect.dependencies.length ? <span>依赖 {inspect.dependencies.map(key => inspectionLibrary[key]?.name ?? key).join(' · ')}</span> : <span>{inspect.graph.nodes.filter(n => n.type !== 'INPUT' && n.type !== 'OUTPUT').length} 个元件</span>}</footer></section></div>}
     {instructionSpecOpen && <div className="modal-backdrop" onClick={() => setInstructionSpecOpen(false)}><section className="instruction-dialog" role="dialog" aria-modal="true" aria-labelledby="instruction-spec-title" onClick={e => e.stopPropagation()}>
       <header><h2 id="instruction-spec-title">指令规范</h2><ToolButton label="关闭指令规范" onClick={() => setInstructionSpecOpen(false)}><X size={18} /></ToolButton></header>
-      <div className="instruction-dialog-body"><p>每条指令为 16 bit：<strong>Opcode[15:12]</strong> · <strong>Param[11:8]</strong> · <strong>Imm[7:0]</strong>。除 MOVI 外，Param 必须为 0；NOP、ADD、SUB、OUT、HLT 的 Imm 也必须为 0。未满足约束的编码为非法指令。</p>
-        <table><thead><tr><th>Opcode</th><th>Name</th><th>Param</th><th>Imm</th><th>Effect</th></tr></thead><tbody>{instructionSet.map(instruction => <tr key={instruction.opcode}><td>{instruction.opcode}</td><td><strong>{instruction.name}</strong></td><td>{instruction.param}</td><td>{instruction.immediate}</td><td>{instruction.effect}</td></tr>)}</tbody></table>
-        <p className="instruction-spec-note">Z 是零标志：最近一次写入 A 的结果为 0 时为 1，否则为 0；不写入 A 的指令不会更新它。控制器只在 Phase=2 执行有效指令；JZ 还要求 Z=1。ROM 编辑器中的指令字使用四位十六进制表示。</p>
+      <div className="instruction-dialog-body"><p>{specNotes.layout.split(/(\*\*[^*]+\*\*)/).map((part, index) => part.startsWith('**') && part.endsWith('**') ? <strong key={index}>{part.slice(2, -2)}</strong> : part)}</p>
+        <table><thead><tr><th>{specNotes.codeHeader}</th><th>Name</th><th>Param</th><th>Imm</th><th>Effect</th></tr></thead><tbody>{instructionRows(levelIsa).map(instruction => <tr key={instruction.opcode}><td>{instruction.opcode}</td><td><strong>{instruction.name}</strong></td><td>{instruction.param}</td><td>{instruction.immediate}</td><td>{instruction.effect}</td></tr>)}</tbody></table>
+        <p className="instruction-spec-note">{specNotes.notes}</p>
       </div>
     </section></div>}
     {hookDialog && <div className="modal-backdrop" onClick={() => setHookDialog(null)}><section className="reset-dialog" role="dialog" aria-modal="true" aria-labelledby="hook-message-title" onClick={e => e.stopPropagation()}>
       <h2 id="hook-message-title">{hookDialog.title}</h2><p>{hookDialog.body}</p>
       <div><button autoFocus className="test-button" onClick={() => setHookDialog(null)}>知道了</button></div>
     </section></div>}
-    {programId && circuit.nodes.find(n => n.id === programId && n.type === 'ROM') && <ProgramEditor key={`${current}:${programId}`} node={circuit.nodes.find(n => n.id === programId)!} activeProgram={programId === 'program' ? simulation.activeProgram : undefined} pc={simulation.values.PC} onClose={() => setProgramId(null)} onSave={words => { commit({ ...circuit, revision: circuit.revision + 1, nodes: circuit.nodes.map(n => { if (n.id !== programId) return n; const { programSource: _source, ...node } = n; return { ...node, words }; }) }); setProgramId(null); notify('ROM 程序已应用，运行状态已清零。'); }} />}
+    {programId && circuit.nodes.find(n => n.id === programId && n.type === 'ROM') && <ProgramEditor key={`${current}:${programId}`} node={circuit.nodes.find(n => n.id === programId)!} activeProgram={programId === 'program' ? simulation.activeProgram : undefined} pc={simulation.values.PC} isa={levelIsa} onClose={() => setProgramId(null)} onSave={words => { commit({ ...circuit, revision: circuit.revision + 1, nodes: circuit.nodes.map(n => { if (n.id !== programId) return n; const { programSource: _source, ...node } = n; return { ...node, words }; }) }); setProgramId(null); notify('ROM 程序已应用，运行状态已清零。'); }} />}
     {resetOpen && <div className="modal-backdrop" onClick={() => setResetOpen(false)}><section className="reset-dialog" role="dialog" aria-modal="true" aria-labelledby="reset-title" onClick={e => e.stopPropagation()}>
       <RotateCcw size={24} /><h2 id="reset-title">{programming ? '清空当前程序？' : '重置当前电路？'}</h2><p>{programming ? '清空汇编和ROM，保留CPU及通关进度。此操作可撤销。' : '移除本关的逻辑门与导线。章节进度保留，重置后可以撤销。'}</p><div><button autoFocus className="secondary-button" onClick={() => setResetOpen(false)}>取消</button><button className="danger-button" aria-label="确认重置" onClick={() => { const next = createCircuit(current); next.revision = circuit.revision + 1; commit(next); setResetOpen(false); }}>确认重置</button></div>
     </section></div>}

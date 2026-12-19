@@ -175,7 +175,13 @@ export const pack: LevelPack = {
 };
 ```
 
-循环防护规则（编译期由目录结构保证，详见 authoring 指南）：`index.ts` 顶层不得调用 `levels`/`machines` 的函数；生成器与钩子不得依赖关卡目录；对 `src/machines.ts` 只做 `import type`。
+机器描述符可声明 `isa` 字段指定指令集架构（类型 `Isa` 从本包导入；缺省为 v1）。新指令集实现
+`Isa` 接口即可——字段布局与 v1 相同时，用 `src/isa.ts` 导出的 `createFieldIsa` 组装指令表；
+minirv 这类全新布局手写实现，汇编/反汇编与判题的 OUT 事件判定开箱即用。完整活样例：
+`content/packs/useful-computer/`（isa-minirv.ts + machine.ts + generators.ts，注册第二台机器
+`minirv-925`，17 条 RV32I 风格指令）。
+
+循环防护规则（编译期由目录结构保证，详见 authoring 指南）：`index.ts` 顶层不得调用 `levels`/`machines` 的函数；生成器与钩子不得依赖关卡目录；对 `src/machines.ts` 只做 `import type`；**包内自建机器电路的模块**从 `src/architectureCore.ts` 导入 `Builder` / `coreArchitectureLibrary` / `dependencyClosure`（不要 import `architectureCircuits.ts`——它传递引入关卡目录，反向依赖会成环）。
 
 ## 6. 兼容性
 
