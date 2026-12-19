@@ -23,7 +23,17 @@ export type OperandForm =
   | 'fixed'          // 无操作数；param 与 imm 都必须为 0（NOP/ADD/OUT/HLT…）
   | 'register-imm'   // 「寄存器, 立即数」；param 选择寄存器（如 MOVI A, 5）
   | 'byte'           // 一个字面量地址，十进制或 0x 十六进制（如 LOAD 240）
-  | 'target';        // 一个跳转目标：标签或字面量地址（如 JZ done）
+  | 'target'         // 一个跳转目标：标签或字面量地址（如 JZ done）
+  // —— 多寄存器形态：超出 createFieldIsa 的三段式布局，由手写 Isa 实现（见 minirv 指令集）：
+  | 'rrr'            // 「rd, rs1, rs2」三寄存器运算（如 ADD x1, x2, x3）
+  | 'rr'             // 「rd, rs1」两寄存器（如 NOT x1, x2）
+  | 'rri'            // 「rd, rs1, 立即数」（如 ADDI x1, x2, 5）
+  | 'load'           // 「rd, imm(rs1)」读内存（如 LB x1, 240(x0)）
+  | 'store'          // 「rs2, imm(rs1)」写内存（如 SB x1, 0(x2)）
+  | 'branch'         // 「rs1, rs2, 目标」条件分支，目标为标签或相对偏移（如 BEQ x1, x2, done）
+  | 'jump'           // 「rd, 目标」相对跳转并链接（如 JAL x0, loop）
+  | 'jalr'           // 「rd, imm(rs1)」寄存器跳转并链接（如 JALR x1, 0(x3)）
+  | 'out';           // 「rs」输出源寄存器（如 OUT x1）
 
 export interface IsaInstruction {
   /** 大写助记符（汇编源码大小写不敏感）。 */
@@ -101,6 +111,11 @@ export function createFieldIsa(options: {
   if (!registers.length || registers.some(r => !/^[A-Za-z]$/.test(r)) || registers.length > 2 ** paramBits || new Set(registers).size !== registers.length)
     throw new Error(`${name} 的寄存器名必须是互不相同的单个字母。`);
   const instructions = options.instructions.map(row => ({ ...row, mnemonic: row.mnemonic.toUpperCase() }));
+  // 字段布局引擎只认识三段式布局的四种形态；多寄存器形态（rrr/load/branch 等）装不进
+  // opcode·param·imm 三段，必须手写实现 Isa 接口（见 content/packs 的 minirv 指令集）。
+  const fieldForms: readonly OperandForm[] = ['fixed', 'register-imm', 'byte', 'target'];
+  if (instructions.some(row => !fieldForms.includes(row.form)))
+    throw new Error(`${name} 的指令 ${instructions.find(row => !fieldForms.includes(row.form))!.mnemonic} 使用了字段布局引擎不支持的操作数形态。`);
   const opcodeMax = 2 ** opcodeBits - 1, paramMax = 2 ** paramBits - 1, immMax = 2 ** immBits - 1;
   const byOpcode = new Map(instructions.map(row => [row.opcode, row]));
   const byName = new Map(instructions.map(row => [row.mnemonic, row]));
@@ -128,7 +143,10 @@ export function createFieldIsa(options: {
     const decoded = decode(word);
     return decoded.valid && decoded.name === options.outputMnemonic.toUpperCase();
   };
-  const fail = (line: number, message: string): never => { throw new Error(`第 ${line} 行：${message}`); };
+  // 返回类型注解在 const 上是必须的：TS 5.9.3 对 `const f = (…): never => …` 简写不做
+  // 控制流收窄，`if (!x) fail(…)` 之后 x 仍视为可空（0d3f9cf 的 CI 即败在此处）。
+  const fail: (line: number, message: string) => never =
+    (line, message) => { throw new Error(`第 ${line} 行：${message}`); };
   const byte = (token: string, line: number): number => {
     if (!/^(?:\d+|0x[0-9a-f]+)$/i.test(token)) fail(line, `字节 ${token} 必须为十进制或 0x 十六进制。`);
     const value = Number(token);
