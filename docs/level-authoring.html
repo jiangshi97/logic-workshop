@@ -80,7 +80,7 @@
   <li><code>packages/level-api/README.md</code> —— <code>logic-level-api</code> 包的 API 签名参考。</li>
   <li><code>docs/code-guide.md</code> —— 整个项目的架构导览。</li>
 </ul>
-<p>仓库里永远有一个<strong>活模板</strong>：<code>content/packs/useful-computer/</code>（一个六运算 ALU 关卡，演示了包内编号、idBase 平移、追加章节、用例生成器与 onEnter 钩子的完整接线）。照抄它改就行。</p>
+<p>仓库里永远有一个<strong>活模板</strong>：<code>content/packs/useful-computer/</code>（11 关完整章节：六运算 ALU、minirv 寄存器堆/控制器/数据通路/整机与六个编程关，演示了包内编号、idBase 平移、追加章节、用例/场景生成器、钩子、<code>machines</code> 注册的完整接线）。照抄它改就行。</p>
 
 <h2 id="model">2. 三分钟心智模型</h2>
 <p>关卡 = <strong>一份 JSON 数据</strong>。判题 = 拿你声明的<strong>数学期望值</strong>（表达式 / 真值表 / 预填帧 / 编程用例）对比玩家搭的电路的实际输出。期望值完全不经过任何电路或仿真器——它是一个独立的小语言求值器，所以判题标准绝对客观。</p>
@@ -99,7 +99,7 @@ src/levelPacks.generated.ts      包清单
         ▼  运行时（App.tsx）
 判题 / 解锁进度 / 钩子触发</code></pre>
 <div class="warn"><p><strong>最重要的两条习惯：</strong>① 改了任何关卡 JSON 后必须跑 <code>npm run regen:levels</code>，否则改动不会生效（生成文件提交入库是刻意的——Playwright 的转译器不支持 Vite 专有特性）；② 跑 <code>npm test</code>，它会把所有校验错误、编号冲突、快照变化报出来。</p></div>
-<p>编号体系：<strong>基础目录</strong>（1–56）按 id 排序、id 即序号；<strong>关卡包</strong>里 JSON 的 <code>id</code> 只需在本包内唯一，全局 id = <code>idBase + 包内 id</code>。侧栏显示的「第 N 关」和解锁顺序一律按<strong>目录位置</strong>算——全局 id 921 的关卡显示为第 57 关。存档、判题、解锁用全局 id，所以 <code>idBase</code> 一旦定了就别改。</p>
+<p>编号体系：<strong>基础目录</strong>（1–56）按 id 排序、id 即序号；<strong>关卡包</strong>里 JSON 的 <code>id</code> 只需在本包内唯一，全局 id = <code>idBase + 包内 id</code>。侧栏显示的「第 N 关」和解锁顺序一律按<strong>目录位置</strong>算——全局 id 921 的关卡显示为第 57 关。存档、判题、解锁用全局 id，所以 <code>idBase</code> 一旦定了就别改。后续版本可以修改已发布关卡的内容（改端口/改判题）：旧存档里该关不再合法的草稿、证明与输入会在载入时逐条自动重置、其余进度不受影响，换代不需要迁移存档——但玩家在该关的搭建进度会丢，仍应尽量避免。</p>
 
 <h2 id="quickstart">3. 快速上手：新增一个关卡包</h2>
 <p>目标：加一个新关卡，挂在第 8 章「指令集扩展」下，带一个开场钩子和一个用例生成器。总共五步：</p>
@@ -205,6 +205,7 @@ npm test                # 校验 + 快照（新关卡会让快照失败，见第
 <p>时序关。期望值预填在帧里，逐场景逐步骤回放。</p>
 <h3>7.1 手写场景（步数可控时用）</h3>
 <pre><code>"sequential": {
+  "machine": "minirv-925",       // 可选：本关教学依托的计算机（展示用）
   "scenarios": [
     {
       "label": "写入与保持",
@@ -219,7 +220,8 @@ npm test                # 校验 + 快照（新关卡会让快照失败，见第
 <ul>
   <li>每步 <code>inputs</code> 可省略端口（缺省 0）；<code>tick</code> 缺省 <code>true</code>（推进一个时钟沿），<code>false</code> 表示只改输入不出沿。</li>
   <li><code>expected</code> 必须覆盖<strong>全部输出端口</strong>，值不超位宽。</li>
-  <li>场景可带 <code>program</code>（最多 256 个 16 位指令字）为该场景预置 ROM——取指/整机关靠它逐场景换程序。</li>
+  <li>场景可带 <code>program</code>（最多 256 个 16 位指令字）为该场景预置 ROM——带程序 ROM 的关（38/44 及包内同款整机关）靠它逐场景换程序；这一行为完全数据驱动：任一场景带 <code>program</code> 即编译期置 <code>programRom</code> 标志，不再认关卡号。</li>
+  <li><code>machine</code> 键（<code>"machine": "minirv-925"</code>）<strong>只影响展示</strong>：指令参考表、指令集对话框与架构面板按该机的 ISA 展示（如 minirv 机的 17 条指令表），判题仍完全由场景帧决定。同一台机器可同时是建造关的教学对象（<code>sequential.machine</code>）与编程关的目标（<code>program.machine</code>）。</li>
   <li>建议先用参考电路在工坊里把期望值跑出来再誊写。</li>
 </ul>
 <h3>7.2 生成器引用（海量穷举帧时用）</h3>
@@ -244,6 +246,7 @@ npm test                # 校验 + 快照（新关卡会让快照失败，见第
 <ul>
   <li><code>cases</code> 不能为空；每个用例必须有 <code>label</code>。</li>
   <li><code>machine</code> 键规则：1–64 字符，不含空格与斜杠。</li>
+  <li>每台机器可声明 <code>isa</code> 字段指定指令集架构（缺省 v1，见 <code>src/isa.ts</code>）：汇编、判题的 OUT 事件判定、存档源码校验与指令展示都按该机 ISA 进行。活样例：<code>content/packs/useful-computer/isa-minirv.ts</code>（RV32I 风格 17 条，<code>tests/isa-minirv.test.ts</code> 全 65536 字扫描钉死）。</li>
 </ul>
 
 <h2 id="pack">9. 关卡包 index.ts 完全参考</h2>
@@ -273,8 +276,10 @@ export const pack: LevelPack = {
   <li><code>index.ts</code> 顶层<strong>只组装描述符</strong>，不要在模块顶层调用游戏运行时函数——模块求值期关卡目录还没就绪。函数体里（回调里）随便调。</li>
   <li>生成器与钩子不得 import <code>levels</code> 目录。</li>
   <li>对 <code>src/machines.ts</code> 只做 <code>import type</code>（防运行时循环依赖）；其余核心模块随意。</li>
+  <li>包内<strong>自建机器电路</strong>的模块要从 <code>src/architectureCore.ts</code> 导入 <code>Builder</code> / <code>coreArchitectureLibrary</code> / <code>dependencyClosure</code>——<code>architectureCircuits.ts</code> 会传递引入关卡目录，反向 import 的装载链会成环（真实踩坑：整库测试随机红一片，报错信息完全不带环）。</li>
   <li>包内自定义组件键避开基础目录的 <code>architecture-*</code> 前缀。</li>
 </ul>
+<p>活模板：<code>content/packs/useful-computer/</code> 已是完整 11 关章节（六运算 ALU → 寄存器堆 → 控制器 → 数据通路 → minirv 整机 → 六个编程关），含 isa-minirv / machine / generators 三模块接线与两台机器并存的注册表演示，直接抄。</p>
 
 <h2 id="generator">10. 生成器：用 TypeScript 造判题数据</h2>
 <p>生成器 = 一个普通函数，在<strong>目录装载时（应用/测试每次启动）执行一次</strong>，返回值经与手写数据完全相同的校验后物化缓存，判题时反复使用。</p>
@@ -383,12 +388,18 @@ export const pack: LevelPack = {
   …,
   machines: [{
     key: 'my-computer', name: '我的计算机', sourceLevel: 2,   // 包内编号！装载时翻译成全局 id
+    isa: myIsa,                  // 可选：指令集（缺省 v1）；类型 Isa 从 'logic-level-api' 导入
     instructions: ['NOP', 'HLT', …],
-    circuit: levelId =&gt; { … },   // 回调内构建整机电路（Builder DSL + dependencyClosure）
+    circuit: levelId =&gt; { … },   // 回调内构建整机电路（architectureCore 的 Builder DSL + dependencyClosure）
     library: () =&gt; ({ … }),      // 回调内构建依赖组件闭包
   }],
 };</code></pre>
-<p>机器键冲突在启动期报错；玩家通关来源关后，机器自动出现在编程关的机器选择器里。</p>
+<p>机器键冲突在启动期报错；玩家通关来源关后，机器自动出现在编程关的机器选择器里。
+新指令集实现 <code>src/isa.ts</code> 的 <code>Isa</code> 接口——字段布局与 v1 相同时，用导出的
+<code>createFieldIsa</code> 组装指令表即可；minirv 这类全新布局手写实现，汇编/反汇编/OUT 判定
+开箱即用。完整活样例见 <code>content/packs/useful-computer/machine.ts</code>（minirv 机器
+<code>minirv-925</code>：包组件 <code>alu6/regfile/predecodem/controllerm/datapathm</code> + 整机拓扑 +
+依赖闭包，门级对拍见 <code>tests/minirv-machine.test.ts</code>）。</p>
 
 <h2 id="workflow">13. 测试与工作流</h2>
 <table>
