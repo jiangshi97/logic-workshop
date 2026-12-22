@@ -392,11 +392,11 @@ td button { display: flex; gap: 4px; align-items: center; justify-content: cente
 .machine-preview { position: absolute; inset: 0; background: #f5f7f8; }
 .machine-preview>.react-flow { width: 100%; height: 100%; }
 .component-dialog>footer { padding: 10px 20px; font-size: 11px; color: #8a9a91; overflow-wrap: anywhere; }
-.instruction-dialog { width: min(850px, calc(100vw - 40px)); max-height: min(720px, calc(100dvh - 40px)); background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 10px 60px #25362b30; }
+.instruction-dialog { width: min(850px, calc(100vw - 40px)); max-height: min(720px, calc(100dvh - 40px)); display: flex; flex-direction: column; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 10px 60px #25362b30; }
 .instruction-dialog>header { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--border); }
 .instruction-dialog h2 { font-size: 17px; color: #2c4239; }
 .instruction-dialog h2 small { margin-left: 8px; font-size: 11px; color: #89978f; font-weight: 400; }
-.instruction-dialog-body { padding: 18px 20px 20px; overflow: auto; }
+.instruction-dialog-body { padding: 18px 20px 20px; overflow: auto; flex: 1; min-height: 0; }
 .instruction-dialog-body>p { margin: 0 0 16px; color: #596e65; font-size: 12px; line-height: 1.8; }
 .instruction-dialog-body table { table-layout: auto; }
 .instruction-dialog-body th, .instruction-dialog-body td { padding: 9px 8px; text-align: left; border-bottom: 1px solid #edf1ef; vertical-align: top; }
