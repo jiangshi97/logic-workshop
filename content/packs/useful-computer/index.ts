@@ -1,8 +1,8 @@
-// useful-computer 关卡包：第 8 章「指令集扩展」。921 造出六运算 ALU，922–925 把 minirv 的
-// 寄存器堆/控制器/数据通路/整机逐级搭起来（通关 925 解锁 minirv 机器 minirv-925），
-// 926–931 在整机上用全部 17 条指令编程。公共 API（事件目录、HookContext、工具）统一从
-// 'logic-level-api' 导入（packages/level-api，见其 README）；完整规则见 docs/level-authoring.md
-// 的“关卡包”一节。
+// useful-computer 关卡包：第 8 章「指令集扩展」。921 造出六运算 ALU，922–927 把 minirv 的
+// 寄存器堆/指令格式/合法指令集/控制器/数据通路/整机逐级搭起来（通关 927 解锁 minirv 机器
+// minirv-927），928–933 在整机上用全部 17 条指令编程。公共 API（事件目录、HookContext、
+// 工具）统一从 'logic-level-api' 导入（packages/level-api，见其 README）；完整规则见
+// docs/level-authoring.md 的“关卡包”一节。
 // 规则提醒：顶层只组装描述符、不调用 src 的运行时函数（机器模块的回调除外，见 machine.ts 头注）；
 // 对 src/machines.ts 只做 type import（防运行时循环依赖）。
 import { range, type CaseGenerator, type HookContext, type LevelHook, type LevelPack } from 'logic-level-api';
@@ -16,12 +16,12 @@ const firstIntoUc = ({ level, showMessage, store }: HookContext) => {
   showMessage('新关卡', `「${level.title}」对于一个通用计算机，一套 ISA 是不够的：我们希望能扩展 ISA，以实现更强的计算功能。`);
 };
 
-/** 926 首次进入：925 通关后新机器已登记进注册表，介绍它在编程关的用法。 */
+/** 928 首次进入：927 通关后新机器已登记进注册表，介绍它在编程关的用法。 */
 const newMachineReady = ({ level, showMessage }: HookContext) => {
   showMessage('新计算机', `「${level.title}」你在「minirv 计算机」造出的整机已登记为「minirv 计算机」：四个寄存器 x0–x3（x0 恒零），17 条指令覆盖运算、访存、分支与子程序调用。本章的编程关都在它上面运行——在指令规范里可以查到全部 17 条指令。`);
 };
 
-/** 931 首次通关：整章收官。 */
+/** 933 首次通关：整章收官。 */
 const chapterDone = ({ level, showMessage, store }: HookContext) => {
   const visits = (store.get<number>('clearCount') ?? 0) + 1;
   store.set('clearCount', visits);

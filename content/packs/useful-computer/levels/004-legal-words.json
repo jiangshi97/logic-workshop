@@ -1,0 +1,44 @@
+{
+  "id": 4,
+  "title": "合法指令集",
+  "caption": "65536 个字只有 21845 个合法",
+  "chapter": 8,
+  "goal": "minirv 没有未知操作码——八个主操作码全部有主，非法性全由 funct3 与保留位承载：运算类（000）的 funct3 只认五种运算、[4] 与 [1:0] 恒为 0、[5] 只在加减法里用、NOT 还要求 rs2 槽 [3:2] 为 0；带立即数的四类（001/010/011/101）要求 [8]=0；分支（100）的 funct3 只认 000/001/110/111；跳转（110）要求 [2:0]=0；系统类（111）只认 OUT 与 HLT 两个完整字。搭出 Valid 判定：合法为 1。全部 65536 个字会被逐个检查——连 0x0000（ADD x0,x0,x0）也合法。",
+  "formula": "Valid = 八大类的 funct3 与保留位约束全部满足",
+  "inputs": [
+    [
+      "Instruction",
+      16
+    ]
+  ],
+  "outputs": [
+    [
+      "Valid",
+      1
+    ]
+  ],
+  "allowed": [
+    "NAND",
+    "NOT",
+    "AND",
+    "OR",
+    "XOR",
+    "XNOR",
+    "SPLIT",
+    "JOIN",
+    "CONST",
+    "DFF"
+  ],
+  "hints": [
+    "运算类（主操作码 000）：通用保留位 [4]=0、[1:0]=0；funct3=000 时 [5] 选加（0）/减（1），其余四种运算要求 [5]=0；funct3=101（NOT）额外要求 [3:2]=00；funct3 为 001/010/011 一律非法。",
+    "001/010/011/101（ADDI/LB/SB/JALR）只需 [8]=0；100（分支）的 funct3 只认 000/001/110/111——对应 BEQ/BNE/BLTU/BGEU；110（JAL）要求 [2:0]=000。",
+    "111（系统类）只认两个完整字：OUT 是 funct3=000 且 F1=0 且 [5:0]=0；HLT 是 funct3=001 且其余位全 0。打开“查看指令规范”，编码列逐行就是合法集的对照表。"
+  ],
+  "rewardName": "LegalInstructionSet",
+  "combinational": {
+    "expect": {
+      "Valid": "((((Instruction div 8192) = 0) & ((Instruction mod 4) = 0) & (((Instruction div 16) mod 2) = 0) & (((Instruction div 64) mod 8 = 0) | ((((Instruction div 64) mod 8 = 4) | ((Instruction div 64) mod 8 = 6) | ((Instruction div 64) mod 8 = 7)) & (((Instruction div 32) mod 2) = 0)) | (((Instruction div 64) mod 8 = 5) & (((Instruction div 32) mod 2) = 0) & (((Instruction div 4) mod 4) = 0)))) | ((((Instruction div 8192) = 1) | ((Instruction div 8192) = 2) | ((Instruction div 8192) = 3) | ((Instruction div 8192) = 5)) & (((Instruction div 256) mod 2) = 0)) | (((Instruction div 8192) = 4) & (((Instruction div 64) mod 8 = 0) | ((Instruction div 64) mod 8 = 1) | ((Instruction div 64) mod 8 = 6) | ((Instruction div 64) mod 8 = 7))) | (((Instruction div 8192) = 6) & ((Instruction mod 8) = 0)) | (((Instruction div 8192) = 7) & ((((Instruction div 64) mod 8 = 0) & (((Instruction div 2048) mod 4) = 0) & ((Instruction mod 64) = 0)) | (((Instruction div 64) mod 8 = 1) & (((Instruction div 2048) mod 4) = 0) & (((Instruction div 512) mod 4) = 0) & ((Instruction mod 64) = 0)))))"
+    },
+    "machine": "minirv-927"
+  }
+}

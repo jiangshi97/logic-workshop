@@ -5,7 +5,7 @@
 
 本文面向要给「逻辑工坊」新增关卡的作者。**全部 56 个基础关卡都用这里的格式编写**（`content/levels/*.json`）：
 文案、端口、提示、判题期望（表达式 / 帧时间线 / 数学用例）全部是数据，不需要触碰任何判题或仿真代码。
-固定机器与教学组件的**电路**（`computer-44`/`minirv-925` 整机、`architecture-*` 教学组件）仍以代码维护，
+固定机器与教学组件的**电路**（`computer-44`/`minirv-927` 整机、`architecture-*` 教学组件）仍以代码维护，
 那是元件库，不是关卡定义。
 
 **新增关卡一律写进"关卡包"**（`content/packs/<包名>/`，见下文[关卡包](#关卡包新增关卡的入口)一节）：
@@ -168,7 +168,7 @@ JSON 只保留人写的内容与一个名字，编译期由 `src/levelGenerators
 | `"sequential": { "generator": "architecture" }` | `architectureOracle` 的场景帧，含逐场景 ROM 程序 | 第 35–44 关的时序关 |
 | `"cases": { "generator": "alu-cases" }` | 每个 A 配边界伙伴集 × 全部运算选择的公开用例 | 第 33/34 关 |
 | `"cases": { "generator": "controller-cases" }` | 全部合法/非法指令字 × Z × Phase 的公开用例 | 第 40 关 |
-| `"sequential": { "generator": "useful-computer/regfile" }` 等 | 包内生成器（minirv 寄存器堆/数据通路/整机的参考模型帧、17 条指令的控制器用例） | 第 58–67 关（useful-computer 包） |
+| `"sequential": { "generator": "useful-computer/regfile" }` 等 | 包内生成器（六运算 ALU 与 17 条指令控制器的用例、minirv 寄存器堆/数据通路/整机的参考模型帧） | 第 57、58、61–63 关（useful-computer 包） |
 
 期望值仍由独立数学模型（`temporalOracle` / `architectureOracle` / 包内 `generators.ts` 的纯 TS oracle）计算，不经任何电路或仿真器；
 展开结果的判题摘要固化在内容快照里，改生成器代码与改 JSON 一样会被 `npm test` 拦下。
@@ -199,7 +199,7 @@ JSON 只保留人写的内容与一个名字，编译期由 `src/levelGenerators
 第 45–56 关的用例与参考汇编源就是此格式（`referenceSource` 供测试与示例存档对照）。
 提供 `program` 段即自动判定为编程关，判题与初始整机电路的关卡带从数据派生，无需改任何代码。
 
-编程关还可以加可选的 `"machine": "minirv-925"`（`program` 段的键），把该关绑定到机器注册表
+编程关还可以加可选的 `"machine": "minirv-927"`（`program` 段的键），把该关绑定到机器注册表
 （`src/machines.ts`）中的某台计算机：初始电路用该机的整机、汇编源只能使用该机支持的指令子集。
 省略时默认绑定注册表第一台；值必须是注册表里已存在的 key，否则 `levelSpec` 校验报错。
 玩家在通关该机的 `sourceLevel` 后，可在编程面板顶部的机器选择器中切换已解锁的计算机。
@@ -210,9 +210,9 @@ JSON 只保留人写的内容与一个名字，编译期由 `src/levelGenerators
 时序（建造）关与组合关也有对应的 `"machine"` 键（`sequential` / `combinational` 段内），但它**只影响展示**：
 绑定机器的指令参考表、指令集对话框（「查看指令规范」按钮）与架构面板按该机的 ISA 展示（如 minirv 机的
 17 条指令表，首列是每条指令的编码位段与保留位约束），判题仍完全由场景帧或 expect 公式决定。
-同一台机器既可以是建造关的教学对象（`sequential.machine` / `combinational.machine`——923 组合控制器
-关就靠后者让玩家对照指令编码）又可以是编程关的目标（`program.machine`）——useful-computer 包的
-`minirv-925` 三处并用。
+同一台机器既可以是建造关的教学对象（`sequential.machine` / `combinational.machine`——923–925
+三个组合关（指令格式/合法指令集/控制器）就靠后者让玩家对照指令编码）又可以是编程关的目标
+（`program.machine`）——useful-computer 包的 `minirv-927` 三处并用。
 
 ## 关卡包：新增关卡的入口
 
@@ -330,10 +330,11 @@ export const pack: LevelPack = {
   （`architectureCircuits.ts` 会传递引入关卡目录，反向 import 装载链会成环；core 拆分就是为此准备的零依赖层）。
 - 包内自定义组件的键避开基础目录的 `architecture-*` 前缀，防止与规范教学组件同名覆盖。
 
-`content/packs/useful-computer/` 是当前仓库里常驻的真实关卡包：11 个关卡（六运算 ALU → 寄存器堆 →
-控制器 → 数据通路 → minirv 整机 → 六个编程关，`levels/001`–`011`），演示包内编号、idBase 平移、追加
-章节、用例/场景生成器、钩子与 `machines` 注册（`minirv-925`：指令集 `isa-minirv`，RV32I 风格 17 条指令、
-x0 恒零、无标志位、PC 相对跳转，通关第 61 关整机后解锁）的完整接线，生成器/钩子/机器的写法直接抄它。
+`content/packs/useful-computer/` 是当前仓库里常驻的真实关卡包：13 个关卡（六运算 ALU → 寄存器堆 →
+指令格式 → 合法指令集 → 控制器 → 数据通路 → minirv 整机 → 六个编程关，`levels/001`–`013`），演示包内
+编号、idBase 平移、追加章节、用例/场景生成器、钩子与 `machines` 注册（`minirv-927`：指令集
+`isa-minirv`，RV32I 风格 17 条指令、x0 恒零、无标志位、PC 相对跳转，通关第 63 关整机后解锁）的
+完整接线，生成器/钩子/机器的写法直接抄它。
 
 ## 工作流与守卫
 

@@ -34,11 +34,11 @@ describe('programming challenge specifications', () => {
 
   it('binds the pack programming levels to the minirv machine', () => {
     expect(chapters[7]).toBe('指令集扩展');
-    for (let id = 926; id <= 931; id++) {
+    for (let id = 928; id <= 933; id++) {
       const level = getLevel(id);
       expect(level.mode).toBe('program');
       expect(level.chapter).toBe(8);
-      expect(level.machine).toBe('minirv-925');
+      expect(level.machine).toBe('minirv-927');
       // 与基础编程关同一组端口/元件面：关卡只是换了目标机器，工作台布局不变
       //（输出端口是 minirv 的 10 项：x1–x3 取代 v1 的 A/B/Z）。
       expect(level.inputPorts).toEqual(getLevel(44).inputPorts);
@@ -52,7 +52,7 @@ describe('programming challenge specifications', () => {
   });
 
   it('serves deterministic pack cases with minirv reference sources that halt', () => {
-    for (let id = 926; id <= 931; id++) {
+    for (let id = 928; id <= 933; id++) {
       const cases = programmingCases(id);
       expect(cases.length).toBeGreaterThan(0);
       expect(new Set(cases.map(c => c.id)).size).toBe(cases.length);

@@ -1,5 +1,5 @@
 {
-  "id": 6,
+  "id": 8,
   "title": "两数相加",
   "caption": "从内存读入并求和",
   "goal": "输入在 RAM[240] 与 RAM[241]。把两数相加（mod 256）后输出，然后正常停止。",
@@ -80,7 +80,7 @@
     "onEnter": "useful-computer/new-machine"
   },
   "program": {
-    "machine": "minirv-925",
+    "machine": "minirv-927",
     "cases": [
       {
         "label": "RAM[240]=0，RAM[241]=0",

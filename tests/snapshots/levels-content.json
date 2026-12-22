@@ -17323,55 +17323,65 @@
   },
   "923": {
    "kind": "combinational",
+   "samples": 65536,
+   "digest": "d20e941a727a6ad8"
+  },
+  "924": {
+   "kind": "combinational",
+   "samples": 65536,
+   "digest": "a28a0f03d2125e50"
+  },
+  "925": {
+   "kind": "combinational",
    "samples": 2512,
    "digest": "49dc16364f22da39"
   },
-  "924": {
+  "926": {
    "kind": "sequential",
    "scenarios": 14,
    "steps": 256,
    "digest": "68c7fb0dcdfcc4a1"
   },
-  "925": {
+  "927": {
    "kind": "sequential",
    "scenarios": 7,
    "steps": 477,
    "digest": "d8510a06f70ad829"
   },
-  "926": {
-   "kind": "program",
-   "cases": 9,
-   "digest": "505c6fd4850eecbd",
-   "referenceSourceChars": 81
-  },
-  "927": {
-   "kind": "program",
-   "cases": 7,
-   "digest": "13126a6da13f6735",
-   "referenceSourceChars": 115
-  },
   "928": {
    "kind": "program",
    "cases": 9,
-   "digest": "bad7d45ee89ee08e",
-   "referenceSourceChars": 304
+   "digest": "9b39a811e8adbec7",
+   "referenceSourceChars": 81
   },
   "929": {
    "kind": "program",
-   "cases": 9,
-   "digest": "67e61bfb20f2f721",
-   "referenceSourceChars": 166
+   "cases": 7,
+   "digest": "4f0c1f0909b097cf",
+   "referenceSourceChars": 115
   },
   "930": {
    "kind": "program",
    "cases": 9,
-   "digest": "54bf0fd7ed06fbfc",
-   "referenceSourceChars": 115
+   "digest": "c1a575e2766683ab",
+   "referenceSourceChars": 304
   },
   "931": {
    "kind": "program",
+   "cases": 9,
+   "digest": "a47a499a493f2601",
+   "referenceSourceChars": 166
+  },
+  "932": {
+   "kind": "program",
+   "cases": 9,
+   "digest": "d0bdac7d87c5a4d3",
+   "referenceSourceChars": 115
+  },
+  "933": {
+   "kind": "program",
    "cases": 8,
-   "digest": "695467a3fff7b00d",
+   "digest": "0cf04a199c81f7a7",
    "referenceSourceChars": 177
   }
  },
@@ -17803,13 +17813,27 @@
   },
   {
    "id": 923,
+   "title": "minirv 指令格式",
+   "chapter": 8,
+   "allowedCount": 10,
+   "rewardName": "InstructionFormat"
+  },
+  {
+   "id": 924,
+   "title": "合法指令集",
+   "chapter": 8,
+   "allowedCount": 10,
+   "rewardName": "LegalInstructionSet"
+  },
+  {
+   "id": 925,
    "title": "minirv 控制器",
    "chapter": 8,
    "allowedCount": 11,
    "rewardName": "MiniController"
   },
   {
-   "id": 924,
+   "id": 926,
    "title": "minirv 数据通路",
    "chapter": 8,
    "mode": "sequential",
@@ -17817,7 +17841,7 @@
    "rewardName": "MiniDatapath"
   },
   {
-   "id": 925,
+   "id": 927,
    "title": "minirv 计算机",
    "chapter": 8,
    "mode": "sequential",
@@ -17825,42 +17849,42 @@
    "rewardName": "MinirvComputer"
   },
   {
-   "id": 926,
+   "id": 928,
    "title": "两数相加",
    "chapter": 8,
    "mode": "program",
    "allowedCount": 12
   },
   {
-   "id": 927,
+   "id": 929,
    "title": "倒计时循环",
    "chapter": 8,
    "mode": "program",
    "allowedCount": 12
   },
   {
-   "id": 928,
+   "id": 930,
    "title": "三路比较",
    "chapter": 8,
    "mode": "program",
    "allowedCount": 12
   },
   {
-   "id": 929,
+   "id": 931,
    "title": "位掩码",
    "chapter": 8,
    "mode": "program",
    "allowedCount": 12
   },
   {
-   "id": 930,
+   "id": 932,
    "title": "子程序调用",
    "chapter": 8,
    "mode": "program",
    "allowedCount": 12
   },
   {
-   "id": 931,
+   "id": 933,
    "title": "内存交换",
    "chapter": 8,
    "mode": "program",

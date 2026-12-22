@@ -5,22 +5,23 @@ import { canonicalMachineLibrary, machines, machineByKey, machineForLevel, machi
 import { levels } from '../src/levels';
 
 it('registers both machines and resolves every program level binding', () => {
-  expect(machines.map(m => m.key)).toEqual(['computer-44', 'minirv-925']);
+  expect(machines.map(m => m.key)).toEqual(['computer-44', 'minirv-927']);
   for (const level of levels.filter(level => level.mode === 'program')) {
-    // 基础编程关（45–56）绑定 computer-44，包内编程关（926–931）绑定 minirv-925。
-    const expected = level.pack === 'useful-computer' ? 'minirv-925' : 'computer-44';
+    // 基础编程关（45–56）绑定 computer-44，包内编程关（928–933）绑定 minirv-927。
+    const expected = level.pack === 'useful-computer' ? 'minirv-927' : 'computer-44';
     expect(machineForLevel(level.id).key).toBe(expected);
     expect(machineKeyOf(programmingMachine(level.id))?.key).toBe(expected);
   }
   expect(machineByKey('computer-44').instructions).toHaveLength(10);
-  expect(machineByKey('minirv-925').instructions).toHaveLength(17);
-  expect(machineByKey('minirv-925').sourceLevel).toBe(925); // 包内 5 号经 packMachinesOf 翻译
-  expect(machineByKey('minirv-925').isa!.key).toBe('isa-minirv');
+  expect(machineByKey('minirv-927').instructions).toHaveLength(17);
+  expect(machineByKey('minirv-927').sourceLevel).toBe(927); // 包内 7 号经 packMachinesOf 翻译
+  expect(machineByKey('minirv-927').isa!.key).toBe('isa-minirv');
   expect(machineByKey(undefined)).toBe(machines[0]);
   expect(() => machineByKey('computer-99')).toThrow(/未知计算机/);
-  // 922/924/925 时序建造关与 923 组合控制器关都绑定 minirv 机器（指令参考表/架构面板展示用）：
-  // 组合关同样围绕指令编码出题，combinational.machine 让“查看指令规范”按钮与 ISA 展示就位。
-  for (const id of [922, 923, 924, 925]) expect(levels.find(level => level.id === id)!.machine).toBe('minirv-925');
+  // 922/926/927 时序建造关与 923/924/925 三个组合关（格式/合法集/控制器）都绑定 minirv
+  // 机器（指令参考表/架构面板展示用）：编码类关卡靠 combinational.machine 让“查看指令规范”
+  // 按钮与 ISA 展示就位。
+  for (const id of [922, 923, 924, 925, 926, 927]) expect(levels.find(level => level.id === id)!.machine).toBe('minirv-927');
 });
 
 it('recognizes machine drafts but rejects modified wiring', () => {

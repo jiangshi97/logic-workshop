@@ -1,5 +1,5 @@
 {
-  "id": 9,
+  "id": 11,
   "title": "位掩码",
   "caption": "与、或、异或与取反",
   "goal": "n 在 RAM[240]。依次输出 n AND 240、n OR 15、n XOR 255、NOT n（mod 256），然后正常停止。",
@@ -77,7 +77,7 @@
     "XOR 255 与 NOT 的结果相同：与全 1 异或就是取反，最后两个输出应该一样。"
   ],
   "program": {
-    "machine": "minirv-925",
+    "machine": "minirv-927",
     "cases": [
       {
         "label": "RAM[240]=0",

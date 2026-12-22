@@ -26,7 +26,7 @@ describe('progress helpers on the real catalogue', () => {
 
   it('numbers the shipped pack levels by position, gated behind the whole base catalogue', () => {
     expect(displayNumber(921)).toBe(57);
-    expect(displayNumber(931)).toBe(67);
+    expect(displayNumber(933)).toBe(69);
     expect(levelPosition(921)).toBe(56);
     expect(isUnlocked(921, 55)).toBe(false); // 第 56 关尚未通过
     expect(isUnlocked(921, 56)).toBe(true);
@@ -34,9 +34,9 @@ describe('progress helpers on the real catalogue', () => {
     expect(frontierLevelId(56)).toBe(921); // 全通关后前沿落到包关卡
     expect(nextLevelId(56)).toBe(921);
     for (const id of [921, 922, 926, 930]) expect(nextLevelId(id)).toBe(id + 1); // 包关卡按目录顺序前进
-    expect(nextLevelId(931)).toBeUndefined(); // 包关卡即目录末尾
+    expect(nextLevelId(933)).toBeUndefined(); // 包关卡即目录末尾
     expect(unlockedCount(56)).toBe(57);
-    expect(unlockedCount(66)).toBe(67);
+    expect(unlockedCount(68)).toBe(69);
   });
 });
 

@@ -1,0 +1,34 @@
+{
+  "id": 3,
+  "title": "minirv 指令格式",
+  "caption": "把 16 位指令字解剖成固定位段",
+  "chapter": 8,
+  "goal": "16 位指令字的槽位固定不变：[15:13] 是主操作码，选出八大类指令；[12:11] 与 [10:9] 是两个寄存器字段 F1/F2；[8:6] 是 funct3，在类别内选出具体指令；低八位在带立即数的指令里整段当 imm8。把指令解剖出来：F1、F2、Funct3、Imm8 各切成独立总线（Funct3 是 3 位字段，按数值展示在 4 位总线上，最高位恒 0），八个主操作码各拉一根独热线 MAJ0–MAJ7。",
+  "formula": "MAJ_k = 主操作码 [15:13] = k；F1=[12:11]，F2=[10:9]，Funct3=[8:6]，Imm8=[7:0]",
+  "inputs": [["Instruction", 16]],
+  "outputs": [["F1", 2], ["F2", 2], ["Funct3", 4], ["Imm8", 8], ["MAJ0", 1], ["MAJ1", 1], ["MAJ2", 1], ["MAJ3", 1], ["MAJ4", 1], ["MAJ5", 1], ["MAJ6", 1], ["MAJ7", 1]],
+  "allowed": ["NAND", "NOT", "AND", "OR", "XOR", "XNOR", "SPLIT", "JOIN", "CONST", "DFF"],
+  "hints": [
+    "主操作码就是最高三位 [15:13]：切出来分别与 0–7 比较，比较结果天然是 0/1——八根独热线 MAJ0–MAJ7 就位。",
+    "F1=[12:11]、F2=[10:9]、Funct3=[8:6]：三段字段总线各自 SPLIT 切出来、JOIN 拼回输出。",
+    "带立即数的指令（主操作码 001/010/011/101）把 [7:0] 整段当 imm8——它盖住了 funct3 的低两位。同一批位在不同类别里读法不同，这正是固定槽位布局的意义。"
+  ],
+  "rewardName": "InstructionFormat",
+  "combinational": {
+    "expect": {
+      "F1": "(Instruction div 2048) mod 4",
+      "F2": "(Instruction div 512) mod 4",
+      "Funct3": "(Instruction div 64) mod 8",
+      "Imm8": "Instruction mod 256",
+      "MAJ0": "(Instruction div 8192) = 0",
+      "MAJ1": "(Instruction div 8192) = 1",
+      "MAJ2": "(Instruction div 8192) = 2",
+      "MAJ3": "(Instruction div 8192) = 3",
+      "MAJ4": "(Instruction div 8192) = 4",
+      "MAJ5": "(Instruction div 8192) = 5",
+      "MAJ6": "(Instruction div 8192) = 6",
+      "MAJ7": "(Instruction div 8192) = 7"
+    },
+    "machine": "minirv-927"
+  }
+}

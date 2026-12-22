@@ -179,7 +179,9 @@ export function referenceCircuit(levelId: number): Circuit {
     case 923:
     case 924:
     case 925:
-      // useful-computer 包（minirv 机器）：922–924 为单组件直连参考电路，925 为整机 + 关卡默认程序。
+    case 926:
+    case 927:
+      // useful-computer 包（minirv 机器）：922–926 为单组件/组合参考电路，927 为整机 + 关卡默认程序。
       return packReferenceCircuit(getLevel(levelId));
     default: throw new Error(`No reference circuit for lesson ${levelId}`);
   }

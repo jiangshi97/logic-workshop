@@ -73,6 +73,6 @@
   "rewardName": "RegisterFile",
   "sequential": {
     "generator": "useful-computer/regfile",
-    "machine": "minirv-925"
+    "machine": "minirv-927"
   }
 }

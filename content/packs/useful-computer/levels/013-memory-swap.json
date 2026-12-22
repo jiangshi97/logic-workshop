@@ -1,5 +1,5 @@
 {
-  "id": 11,
+  "id": 13,
   "title": "内存交换",
   "caption": "XOR 三交换写回内存",
   "goal": "a 在 RAM[240]，b 在 RAM[241]。先输出 a、b，用 XOR 三步交换后写回原地址，再输出交换后的两个字节，然后正常停止；结束时 RAM[240] 与 RAM[241] 必须互换。",
@@ -80,7 +80,7 @@
     "onFirstClear": "useful-computer/chapter-done"
   },
   "program": {
-    "machine": "minirv-925",
+    "machine": "minirv-927",
     "cases": [
       {
         "label": "RAM[240]=12，RAM[241]=99",

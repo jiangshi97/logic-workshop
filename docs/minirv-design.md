@@ -1,7 +1,7 @@
 # minirv 指令集设计（逻辑工坊第二套 ISA）
 
 > 状态：指令集本体已定稿并钉进测试（`content/packs/useful-computer/isa-minirv.ts` + `tests/isa-minirv.test.ts`）；
-> 机器电路（`machine.ts`，注册键 `minirv-925`）与第八章关卡弧线（922–931）也已落地（见 §8 完成记录）。
+> 机器电路（`machine.ts`，注册键 `minirv-927`）与第八章关卡弧线（921–933，全章 13 关）也已落地（见 §8 完成记录）。
 
 ## 1. 设计来源与原则
 
@@ -99,7 +99,7 @@ HLT               → 111_00_00_1_00000000 = 0xE040
 ## 4. 非法编码全集
 
 **没有未知操作码**——八个主操作码全部有主，非法性全部由 funct3 与保留位承载
-（保留位探针正是 v1 的教学传统，第 925/926 关的题型可以无缝延续）：
+（保留位探针正是 v1 的教学传统，第 923 指令格式、924 合法指令集与 925 控制器关的题型可以无缝延续）：
 
 | opcode | 非法条件 |
 |---|---|
@@ -207,15 +207,17 @@ XOR x1, x1, x2   ; 至此 x1、x2 互换
    - datapathm：比 v1 多 PC 入口（相对跳转目标加法器 + PC+1 链接值），rs2 读址随
      格式切换（OP 在 [3:2]、分支/SB 在 F1），JALR 目标复用 ALU 的 rs1+imm8；
    - 整机：三阶段拓扑镜像第 44 关，机器端口 E/R → PC/IR/Phase/x1/x2/x3/Out/Halt/Fault/Memory；
-   - `minirv-925` 经 `pack.machines` 注册（isa 挂 `minirvIsa`，通关 925 解锁），
+   - `minirv-927` 经 `pack.machines` 注册（isa 挂 `minirvIsa`，通关 927 解锁），
      判题 OUT 事件改走 `isOutputInstruction` 接口（v1 硬编码 `IR===0x8000` 的缺口补上）。
    - 门级对拍：`tests/minirv-machine.test.ts`（26 用例）——17 助记符微程序、分支 ±32/跳转
      ±128 偏移边界、JALR 目标与链接值、x0 写丢弃、§4 十五种非法探针（停机+故障无副作用）、
      §6 三例与 OUT 事件接口。
-2. **第八章关卡（`levels/002`–`011` → 全局 922–931，共 11 关）**：922 寄存器堆（时序）→
-   923 控制器（组合，expect 公式按 §4+§5 直书；目标/提示文案改写为「调度中心」叙事并经
-   `combinational.machine` 绑定 minirv 机开放「查看指令规范」对照）→ 924 数据通路（时序）→ 925 整机
-   （defaultProgram = 自减循环）→ 926–931 六个编程关（两数相加/倒计时/三路比较/位掩码/
+2. **第八章关卡（`levels/001`–`013` → 全局 921–933，全章 13 关）**：921 六运算 ALU（组合）→
+   922 寄存器堆（时序）→ 923 指令格式（组合，F1/F2/Funct3/Imm8 切位段 + 八主操作码独热
+   MAJ0–MAJ7，65536 字全穷举）→ 924 合法指令集（组合，只判 §4 的 Valid，65536 字全穷举）→
+   925 控制器（组合，expect 公式按 §4+§5 直书；目标/提示文案改写为「调度中心」叙事并经
+   `combinational.machine` 绑定 minirv 机开放「查看指令规范」对照）→ 926 数据通路（时序）→
+   927 整机（defaultProgram = 自减循环）→ 928–933 六个编程关（两数相加/倒计时/三路比较/位掩码/
    子程序调用/XOR 交换，覆盖全部 17 条助记符，参考源在 minirv 机上端到端判题通过）。
    判题期望全部来自 `generators.ts` 的纯 TS oracle（`executeMinirv`/`computermOracle`），
    与门级电路互为对拍（`tests/pack-reference.test.ts`）。泛化基建（sequential.machine、
@@ -224,3 +226,16 @@ XOR x1, x1, x2   ; 至此 x1、x2 互换
    （+html）/level-api README 已同步。指令规范弹窗为手写 ISA 增加编码列（`IsaInstruction.encoding`：
    minirv 17 行标注主操作码·funct3 与保留位约束，即 §4 合法集的玩家侧对照表）；minirv 编程关的
    汇编帮助示例与占位符按 ISA 区分（不再显示 v1 的 A/Z 口径）。
+4. **第八章铺垫插关与重编号（后续修订）**：控制器关从 922 寄存器堆一步跳到指令译码，缺 v1
+   第 37 关的「指令格式」台阶——按 v1 弧线拆两关补齐：923「minirv 指令格式」（组合，
+   [15:13] 八主操作码独热 + F1/F2/Funct3/Imm8 切位段，Funct3 按数值走 4 位总线，65536 字全穷举）
+   与 924「合法指令集」（组合，只判 §4 的 Valid，谓词从控制器 Invalid 公式原样提取，65536 字
+   全穷举；`predecodem` 组件 sourceLevel 改挂本关，控制器关起可直接放置成品）。原 923–931
+   九关顺延 +2 为 925–933（`git mv` 保历史），机器键随整机关号改为 `minirv-927`（键不入存档，
+   对旧档零影响），章末关 931 → 933（展示 67 → 69）。`tests/pack-reference.test.ts` 新增两
+   新关参考电路（923 门级切片 / 924 predecodem 直连）对全部 65536 字与手写 expect 公式的互锁
+   对拍；内容快照重生成并逐字节核对平移一致（编程关摘要因用例 id 内嵌关卡号而更新属预期）；
+   docs/full-clear-demo.json 平移重生成（923/924 补参考证明、钩子顺延 928/933，69 关证明重验
+   通过）；README/code-guide/level-authoring（+html）/level-api README 与本文档同步。老档
+   导入按 v7 宽容解析自动降级：923–931 九条旧证明因关卡换代逐条丢弃、解锁链在 923 截断，
+   两新关加九个顺延关重玩，其余进度原样保留。

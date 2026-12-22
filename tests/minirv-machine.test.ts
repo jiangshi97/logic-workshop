@@ -48,7 +48,7 @@ function runPair(source: string, ram: Record<number, number> = {}, maxInstructio
   const words = minirvIsa.assemble(source).words;
   programWords = words;
   // —— 门级侧：整机图 + 程序字 + 初始 RAM，三相位推进到停机 ——
-  const base = minirvMachine.circuit(925);
+  const base = minirvMachine.circuit(927);
   const graph: CircuitGraph = { ...base, nodes: base.nodes.map(n => n.id === 'program' ? { ...n, words } : n) };
   const kernel = compileSequential(graph, minirvMachine.library());
   const memory = Array<number>(256).fill(0);
@@ -93,14 +93,14 @@ function expanded(graph: CircuitGraph, library: ComponentLibrary): { nodes: numb
 
 describe('minirv machine (gate level vs ISA semantics)', () => {
   it('registers the machine under the minirv key with the full instruction list', () => {
-    expect(minirvMachine.key).toBe('minirv-925');
+    expect(minirvMachine.key).toBe('minirv-927');
     expect(minirvMachine.isa).toBe(minirvIsa);
     expect([...minirvMachine.instructions]).toEqual(
       ['ADD', 'SUB', 'XOR', 'OR', 'AND', 'NOT', 'ADDI', 'LB', 'SB', 'BEQ', 'BNE', 'BLTU', 'BGEU', 'JALR', 'JAL', 'OUT', 'HLT']);
   });
 
   it('keeps the whole machine within the engine expansion limits', () => {
-    const size = expanded(minirvMachine.circuit(925), minirvMachine.library());
+    const size = expanded(minirvMachine.circuit(927), minirvMachine.library());
     expect(size.depth).toBeLessThanOrEqual(16);
     expect(size.nodes, `展开 ${size.nodes} 节点必须 ≤2000`).toBeLessThanOrEqual(2000);
     expect(size.wires, `展开 ${size.wires} 导线必须 ≤5000`).toBeLessThanOrEqual(5000);
@@ -213,7 +213,7 @@ describe('minirv machine (gate level vs ISA semantics)', () => {
     for (const [word, why] of probes) {
       expect(minirvIsa.decode(word).valid, `探针 ${word.toString(16)}（${why}）应为非法`).toBe(false);
       // 探针占据地址 2：合法序列先执行完毕（x1=33 输出一次），随后探针停机+故障且无任何副作用。
-      const graph = minirvMachine.circuit(925);
+      const graph = minirvMachine.circuit(927);
       const withProbe: CircuitGraph = { ...graph, nodes: graph.nodes.map(n => n.id === 'program' ? { ...n, words: [...prefix, word] } : n) };
       const kernel = compileSequential(withProbe, minirvMachine.library());
       const memory = Array<number>(256).fill(0); memory[7] = 5;

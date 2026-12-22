@@ -2,9 +2,9 @@
 // - executeMinirv / combinational：minirv 指令核心与数据通路组合视图的独立参考模型
 //   （17 条指令全语义、x0 写丢弃、非法→Halt+Fault 无副作用、PC 相对跳转与链接值）；
 // - regfileScenarios：922 寄存器堆的场景生成器（写入读回、x0 断路、双读口、复位优先）；
-// - controllermCases：923 控制器的公开用例生成器（17 条指令代表字 × Z × Borrow × Phase + §4 非法探针）；
-// - datapathmScenarios：924 数据通路的场景生成器（逐帧喂指令，含暂停、停机后与复位）；
-// - computermScenarios：925 整机的场景生成器（三相位 oracle，逐场景携带程序）。
+// - controllermCases：925 控制器的公开用例生成器（17 条指令代表字 × Z × Borrow × Phase + §4 非法探针）；
+// - datapathmScenarios：926 数据通路的场景生成器（逐帧喂指令，含暂停、停机后与复位）；
+// - computermScenarios：927 整机的场景生成器（三相位 oracle，逐场景携带程序）。
 // 判题与电路是两套独立实现，互为对拍（tests/pack-reference.test.ts）。
 import type { Inputs, Outputs } from '../../../src/contracts';
 import type { ScenarioSpec } from '../../../src/levelSpec';
@@ -19,7 +19,7 @@ interface MinirvState { x: number[]; ram: number[] | null; out: number; halt: nu
 const signed = (value: number, bits: number): number => value >= 2 ** (bits - 1) ? value - 2 ** bits : value;
 
 /** 数据通路的组合视图：ALU 结果（Addr）、存数（Store）、跳转目标（Target）都是非门控输出，
- *  Exec=0 或停机时照样可观察——镜像 datapathm 的端口语义，供 924/925 判题共用。
+ *  Exec=0 或停机时照样可观察——镜像 datapathm 的端口语义，供 926/927 判题共用。
  *  控制信号按控制器语义受 Valid 门控：非法字上 ALUOp=0（加法）、ImmSel=0（吃 rs2）。 */
 function combinational(instruction: number, pc: number, x: number[]) {
   const decoded = minirvIsa.decode(instruction);
@@ -129,7 +129,7 @@ export const regfileScenarios: ScenarioGenerator = ({ inputPorts }) => {
   return result;
 };
 
-/** 923 控制器的公开用例：17 条指令的代表字（多套字段与立即数组合）× Z × Borrow × Phase，
+/** 925 控制器的公开用例：17 条指令的代表字（多套字段与立即数组合）× Z × Borrow × Phase，
  *  加上 §4 每条非法规则一个探针字；全部用例的期望值由关卡 expect 公式给出。 */
 export const controllermCases: CaseGenerator = () => {
   const legal: number[] = [];
@@ -165,7 +165,7 @@ export const controllermCases: CaseGenerator = () => {
     [0, 1, 2, 3].map(Phase => ({ Instruction, Z, Borrow, Phase })))));
 };
 
-/** 924 数据通路的场景生成器：一条龙执行示例程序（17 条指令全部走到）+ 逐非法编码锁定场景。
+/** 926 数据通路的场景生成器：一条龙执行示例程序（17 条指令全部走到）+ 逐非法编码锁定场景。
  *  PC 逐条推进，分支/跳转的目标加法器因此全程受检；每个非法字一个独立场景钉死“无副作用”。 */
 export const datapathmScenarios: ScenarioGenerator = ({ inputPorts }) => {
   const result: ScenarioSpec[] = [];
@@ -251,7 +251,7 @@ export const datapathmScenarios: ScenarioGenerator = ({ inputPorts }) => {
   return result;
 };
 
-/** 925 整机的演示程序表：defaultProgram 取第一条（自减循环），逐程序一个场景。
+/** 927 整机的演示程序表：defaultProgram 取第一条（自减循环），逐程序一个场景。
  *  非法探针无法用助记符书写（汇编器只认合法行），经 extraWords 以字面值追加。 */
 export const machinePrograms: { id: string; label: string; source: string; extraWords?: number[]; cycles: number }[] = [
   { id: 'countdown', label: '自减循环：输出 4 到 0', cycles: 72,
@@ -272,7 +272,7 @@ export const machinePrograms: { id: string; label: string; source: string; extra
     source: 'LB x1, 240(x0)\nLB x2, 241(x0)\nOUT x1\nOUT x2\nXOR x1, x1, x2\nXOR x2, x1, x2\nXOR x1, x1, x2\nSB x1, 240(x0)\nSB x2, 241(x0)\nOUT x1\nOUT x2\nHLT' },
 ];
 
-/** 925 整机场景生成器：三相位 oracle（取指-译码-执行），逐程序一个场景并穿插暂停/复位。 */
+/** 927 整机场景生成器：三相位 oracle（取指-译码-执行），逐程序一个场景并穿插暂停/复位。 */
 export const computermScenarios: ScenarioGenerator = ({ inputPorts }) => {
   const result: ScenarioSpec[] = [];
   const defaults = Object.fromEntries(inputPorts.map(p => [p.id, 0]));
@@ -295,7 +295,7 @@ export const computermScenarios: ScenarioGenerator = ({ inputPorts }) => {
   return result;
 };
 
-/** 925 整机参考模型：三相位状态机（镜像第 44 关架构），RAM 写在执行沿、复位清全部状态。 */
+/** 927 整机参考模型：三相位状态机（镜像第 44 关架构），RAM 写在执行沿、复位清全部状态。 */
 export function computermOracle(program: number[]): (inputs: Inputs, tick: boolean) => Outputs {
   const state: MinirvState = { x: [0, 0, 0, 0], ram: Array<number>(256).fill(0), out: 0, halt: 0, fault: 0 };
   let PC = 0, IR = 0, Phase = 0;

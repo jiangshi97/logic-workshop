@@ -1,5 +1,5 @@
 {
-  "id": 5,
+  "id": 7,
   "title": "minirv 计算机",
   "caption": "三阶段执行 17 条指令",
   "chapter": 8,
@@ -86,6 +86,6 @@
   ],
   "sequential": {
     "generator": "useful-computer/computerm",
-    "machine": "minirv-925"
+    "machine": "minirv-927"
   }
 }

@@ -71,15 +71,15 @@ describe('the shipped packs and extension resolvers', () => {
     const base = levels.filter(level => level.pack === undefined);
     expect(base.map(level => level.id)).toEqual(Array.from({ length: 56 }, (_, index) => index + 1));
     const shipped = levels.filter(level => level.pack === 'useful-computer');
-    expect(shipped.map(level => level.id)).toEqual([921, 922, 923, 924, 925, 926, 927, 928, 929, 930, 931]); // idBase 920 + 包内 1–11 号
+    expect(shipped.map(level => level.id)).toEqual([921, 922, 923, 924, 925, 926, 927, 928, 929, 930, 931, 932, 933]); // idBase 920 + 包内 1–13 号
     expect(shipped.every(level => level.chapter === 8)).toBe(true); // 包声明的“指令集扩展”接在基础 7 章之后
     expect(shipped[0].hooks).toEqual({ onEnter: 'useful-computer/first-into-uc' });
     expect(shipped[0].cases!()).toHaveLength(13683); // 全 A × 边界 B × Op 0..5 + 3 条非法 Op
-    expect(shipped[5].hooks).toEqual({ onEnter: 'useful-computer/new-machine' }); // 926 介绍 minirv 机器
-    expect(shipped[10].hooks).toEqual({ onFirstClear: 'useful-computer/chapter-done' }); // 931 收官
+    expect(shipped[7].hooks).toEqual({ onEnter: 'useful-computer/new-machine' }); // 928 介绍 minirv 机器
+    expect(shipped[12].hooks).toEqual({ onFirstClear: 'useful-computer/chapter-done' }); // 933 收官
     expect(chapters).toHaveLength(8); // useful-computer 追加 1 章
-    expect(machines.map(machine => machine.key)).toEqual(['computer-44', 'minirv-925']);
-    expect(machineByKey('minirv-925').isa!.key).toBe('isa-minirv');
+    expect(machines.map(machine => machine.key)).toEqual(['computer-44', 'minirv-927']);
+    expect(machineByKey('minirv-927').isa!.key).toBe('isa-minirv');
   });
 
   it('splits hook events into persisted one-shot keys and recurring keys', () => {

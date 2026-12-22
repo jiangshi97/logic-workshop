@@ -1,5 +1,5 @@
-// minirv 机器描述符：把第八章建造的部件登记为编程关可用的目标机器（key 'minirv-925'，
-// 通关 925 后解锁）。全部组件用 Builder DSL 生成，键走 useful- 前缀（避开基础目录的
+// minirv 机器描述符：把第八章建造的部件登记为编程关可用的目标机器（key 'minirv-927'，
+// 通关 927 后解锁）。全部组件用 Builder DSL 生成，键走 useful- 前缀（避开基础目录的
 // architecture- 前缀，见 src/levelPack.ts 规则④）；alu6 完整复刻 921 的六运算语义，
 // regfile/predecodem/controllerm/datapathm 按 docs/minirv-design.md 的指令集定稿实现
 // （x0 恒零的 2R1W 寄存器堆、八主操作码预译码、无标志位的组合比较、PC 相对跳转），
@@ -14,10 +14,12 @@ import type { MachineDescriptor } from 'logic-level-api';
 import { minirvIsa, minirvInstructions } from './isa-minirv';
 
 /** 本包 idBase 与包内关键关卡号（index.ts 的 idBase 引用此处，保证单一来源）：
- *  alu6 出自包内 1 关（921）、寄存器堆出自 2 关（922）、预译码与控制器出自 3 关（923）、
- *  数据通路出自 4 关（924）、整机出自 5 关（925）。 */
+ *  alu6 出自包内 1 关（921）、寄存器堆出自 2 关（922）、指令格式出自 3 关（923）、
+ *  预译码出自 4 关（924，合法集关炼成后即组件化）、控制器出自 5 关（925）、
+ *  数据通路出自 6 关（926）、整机出自 7 关（927）。 */
 export const PACK_ID_BASE = 920;
-export const PACK_REGFILE_LEVEL = 2, PACK_CONTROLLER_LEVEL = 3, PACK_DATAPATH_LEVEL = 4, PACK_COMPUTER_LEVEL = 5;
+export const PACK_REGFILE_LEVEL = 2, PACK_FORMAT_LEVEL = 3, PACK_VALID_LEVEL = 4,
+  PACK_CONTROLLER_LEVEL = 5, PACK_DATAPATH_LEVEL = 6, PACK_COMPUTER_LEVEL = 7;
 
 type Pin = { node: string; port: string };
 type Spec = [string, number][];
@@ -102,9 +104,9 @@ function buildRegfile(): Builder {
   return b;
 }
 
-/** minirv 预译码（923 控制器的积木）：切出 imm8=[7:0] 与八个主操作码独热 MAJ0–MAJ7，并按
- *  设计文档 §4 的非法全集给出 Valid——没有未知操作码，非法性全由 funct3 与保留位承载
- *  （合法字共 21845 个 = 65535/3，零填充字 0x0000 = ADD x0,x0,x0 也合法）。 */
+/** minirv 预译码（924 合法指令集关的成品，925 控制器的积木）：切出 imm8=[7:0] 与八个主操作码
+ *  独热 MAJ0–MAJ7，并按设计文档 §4 的非法全集给出 Valid——没有未知操作码，非法性全由 funct3
+ *  与保留位承载（合法字共 21845 个 = 65535/3，零填充字 0x0000 = ADD x0,x0,x0 也合法）。 */
 function buildPredecodem(): Builder {
   const b = new Builder([['Instruction', 16]],
     [['Imm8', 8], ['Valid', 1], ...Array.from({ length: 8 }, (_, i): [string, number] => [`MAJ${i}`, 1])]);
@@ -134,7 +136,7 @@ function buildPredecodem(): Builder {
   return b;
 }
 
-/** minirv 控制器（923）：预译码 + funct3/[5] 自切。全部控制信号在 Phase=2 且合法时有效
+/** minirv 控制器（925）：预译码 + funct3/[5] 自切。全部控制信号在 Phase=2 且合法时有效
  *  （Invalid=¬Valid 不门控）；没有标志位——分支比较用的 Z/Borrow 由数据通路从 ALU 组合馈入，
  *  因此 BEQ/BNE 看差值是否为零、BLTU/BGEU 看减法借位。ALUOp 的 funct3→Op 映射见设计文档 §5。 */
 function buildControllerm(): Builder {
@@ -174,7 +176,7 @@ function buildControllerm(): Builder {
   return b;
 }
 
-/** minirv 数据通路（924）：比 v1 多一个 PC 入口——分支/JAL 的相对目标加法器与 JAL/JALR 的
+/** minirv 数据通路（926）：比 v1 多一个 PC 入口——分支/JAL 的相对目标加法器与 JAL/JALR 的
  *  链接值（PC+1）都从它来。没有标志位：控制器吃的是本次减法的组合 Z/Borrow；rs2 读址随格式
  *  切换（OP 在 [3:2]，分支的 rs2 与 SB 的存数在 F1）。 */
 function buildDatapathm(): Builder {
@@ -232,13 +234,13 @@ function packComponents(): ComponentDefinition[] {
   return [
     packDefinition('alu6', NAMES.alu6, PACK_ID_BASE + 1, buildAlu6()),
     packDefinition('regfile', NAMES.regfile, PACK_ID_BASE + PACK_REGFILE_LEVEL, buildRegfile()),
-    packDefinition('predecodem', NAMES.predecodem, PACK_ID_BASE + PACK_CONTROLLER_LEVEL, buildPredecodem()),
+    packDefinition('predecodem', NAMES.predecodem, PACK_ID_BASE + PACK_VALID_LEVEL, buildPredecodem()),
     packDefinition('controllerm', NAMES.controllerm, PACK_ID_BASE + PACK_CONTROLLER_LEVEL, buildControllerm()),
     packDefinition('datapathm', NAMES.datapathm, PACK_ID_BASE + PACK_DATAPATH_LEVEL, buildDatapathm()),
   ];
 }
 
-/** 整机的固定接口（925 关卡 JSON 的端口必须与此逐项相同；比 v1 机器多 x1–x3、少 A/B/Z）。 */
+/** 整机的固定接口（927 关卡 JSON 的端口必须与此逐项相同；比 v1 机器多 x1–x3、少 A/B/Z）。 */
 const MACHINE_INPUTS: Spec = [['E', 1], ['R', 1]];
 const MACHINE_OUTPUTS: Spec = [['PC', 8], ['IR', 16], ['Phase', 2], ['x1', 8], ['x2', 8], ['x3', 8],
   ['Out', 8], ['Halt', 1], ['Fault', 1], ['Memory', 8]];
@@ -299,18 +301,37 @@ function packBank(): ComponentLibrary {
   return library;
 }
 
-/** 通关 925 后解锁的编程机器：minirv 指令集 + 六运算 ALU 的整机（sourceLevel 写包内编号，
- *  装载时翻译为全局 925）。与核心 computer44 不同，这里不做编程关守卫——machineKeyOf 只对
+/** 通关 927 后解锁的编程机器：minirv 指令集 + 六运算 ALU 的整机（sourceLevel 写包内编号，
+ *  装载时翻译为全局 927）。与核心 computer44 不同，这里不做编程关守卫——machineKeyOf 只对
  *  编程关调用。 */
 export const minirvMachine: MachineDescriptor = {
-  key: 'minirv-925', name: 'minirv 计算机', sourceLevel: PACK_COMPUTER_LEVEL,
+  key: 'minirv-927', name: 'minirv 计算机', sourceLevel: PACK_COMPUTER_LEVEL,
   isa: minirvIsa, instructions: minirvInstructions,
   circuit: levelId => ({ levelId, revision: 0, ...wholeMachine([]) }),
   library: () => dependencyClosure(packBank(), wholeMachine([])),
 };
 
-/** 922–925 的参考电路（tests/fixtures 的判题夹具）：寄存器堆/控制器/数据通路为单组件直连
- *  （同第 35/40/43 关模式），整机装上关卡 defaultProgram。关卡数据由调用方传入
+/** 923 指令格式的参考电路：predecodem 的解剖台——只切位段与八主操作码独热，不含 Valid。
+ *  位序与切片约定逐字照抄 buildPredecodem（LSB-first）；funct3 是 3 位字段，按数值展示在
+ *  4 位总线上（模型只支持 1/2/4/8/16 位端口），最高位补零。 */
+function buildFormatFields(): Builder {
+  const b = new Builder([['Instruction', 16]],
+    [['F1', 2], ['F2', 2], ['Funct3', 4], ['Imm8', 8],
+      ...Array.from({ length: 8 }, (_, i): [string, number] => [`MAJ${i}`, 1])]);
+  const bits = b.split(b.pin('Instruction'), 16);
+  const major = [bits[13], bits[14], bits[15]];
+  b.output(b.join([bits[11], bits[12]]), 'F1');
+  b.output(b.join([bits[9], bits[10]]), 'F2');
+  b.output(b.join([bits[6], bits[7], bits[8], b.constant(0)]), 'Funct3');
+  b.output(b.join(bits.slice(0, 8)), 'Imm8');
+  Array.from({ length: 8 }, (_, n) => b.equal(major, n))
+    .forEach((signal, n) => b.output(signal, `MAJ${n}`));
+  return b;
+}
+
+/** 922–927 的参考电路（tests/fixtures 的判题夹具）：寄存器堆/合法指令集/控制器/数据通路为
+ *  单组件直连（同第 35/40/43 关模式；合法集关的 Valid 参考直接复用预译码组件），指令格式
+ *  关是切片组合电路，整机装上关卡 defaultProgram。关卡数据由调用方传入
  *  （包模块不反向依赖关卡目录）。 */
 export function packReferenceCircuit(level: Level): Circuit {
   const levelId = level.id;
@@ -318,10 +339,13 @@ export function packReferenceCircuit(level: Level): Circuit {
   const localId = levelId - PACK_ID_BASE;
   if (localId === PACK_COMPUTER_LEVEL)
     return { levelId, revision: 0, ...wholeMachine([...(level.defaultProgram ?? [])]) };
-  if (localId !== PACK_REGFILE_LEVEL && localId !== PACK_CONTROLLER_LEVEL && localId !== PACK_DATAPATH_LEVEL)
+  if (localId === PACK_FORMAT_LEVEL)
+    return { levelId, revision: 0, ...buildFormatFields().graph };
+  if (localId !== PACK_REGFILE_LEVEL && localId !== PACK_VALID_LEVEL && localId !== PACK_CONTROLLER_LEVEL && localId !== PACK_DATAPATH_LEVEL)
     throw new Error(`useful-computer 关卡 ${levelId} 没有参考电路。`);
   const blockId = localId === PACK_REGFILE_LEVEL ? 'regfile' as const
-    : localId === PACK_CONTROLLER_LEVEL ? 'controllerm' as const : 'datapathm' as const;
+    : localId === PACK_VALID_LEVEL ? 'predecodem' as const
+      : localId === PACK_CONTROLLER_LEVEL ? 'controllerm' as const : 'datapathm' as const;
   const b = new Builder(spec(level.inputPorts), spec(level.outputPorts));
   const block = packComponent(b, blockId, NAMES[blockId],
     Object.fromEntries(level.inputPorts.map(p => [p.id, b.pin(p.id)])), 'reference');

@@ -1,5 +1,5 @@
 {
-  "id": 4,
+  "id": 6,
   "title": "minirv 数据通路",
   "caption": "让 17 条指令真正执行",
   "chapter": 8,
@@ -99,6 +99,6 @@
   "rewardName": "MiniDatapath",
   "sequential": {
     "generator": "useful-computer/datapathm",
-    "machine": "minirv-925"
+    "machine": "minirv-927"
   }
 }
